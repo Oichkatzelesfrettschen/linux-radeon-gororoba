@@ -106,9 +106,9 @@ reader observes the closed state.
 
 `rs4xx_hardware_transactions` covers callback-bearing or lock-bearing work
 whose interior can invoke several hardware leaves. CS parsing, modeset,
-cursor replacement, framebuffer allocation, PRIME ownership changes, TTM BO
-movement, GEM faults, and finalizers use transaction admission directly or
-through `radeon_device_lock_hardware`.
+cursor replacement, framebuffer allocation, the vga_switcheroo output takeover,
+PRIME ownership changes, TTM BO movement, GEM faults, and finalizers use
+transaction admission directly or through `radeon_device_lock_hardware`.
 
 A transaction performs these operations in order:
 

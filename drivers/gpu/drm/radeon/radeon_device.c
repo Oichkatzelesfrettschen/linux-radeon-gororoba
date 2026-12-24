@@ -1711,6 +1711,19 @@ static unsigned int radeon_vga_set_decode(struct pci_dev *pdev, bool state)
 	return resources;
 }
 
+#ifndef RADEON_VGA_DECODE_DATA_ARG_PRESENT
+#error "Radeon VGA decode callback form was not resolved by Kbuild"
+#elif RADEON_VGA_DECODE_DATA_ARG_PRESENT
+/* The VGA arbiter hands back the pointer given to vga_client_register. The
+ * PCI device is that pointer, so radeon_vga_set_decode keeps its check for a
+ * device whose driver data is absent.
+ */
+static unsigned int radeon_vga_set_decode_data(void *data, bool state)
+{
+	return radeon_vga_set_decode(data, state);
+}
+#endif
+
 /**
  * radeon_gart_size_auto - Determine a sensible default GART size
  *                         according to ASIC family.
@@ -1897,10 +1910,36 @@ static bool radeon_switcheroo_can_switch(struct pci_dev *pdev)
 	return atomic_read(&dev->open_count) == 0;
 }
 
+#ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+#error "Radeon switcheroo output takeover was not resolved by Kbuild"
+#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+/* RS4xx terminal retention keeps this client registered after the driver data
+ * is cleared, and a parked device refuses display work, so both states skip
+ * the DRM client takeover.  The callback returns void, so vga_switcheroo still
+ * switches the mux.
+ */
+static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)
+{
+	struct drm_device *dev = pci_get_drvdata(pdev);
+	struct radeon_device *rdev;
+
+	if (!dev || !dev->dev_private)
+		return;
+	rdev = dev->dev_private;
+	/* The takeover runs modeset callbacks, so it is a transaction root. */
+	if (radeon_rs4xx_hardware_transaction_begin(rdev))
+		return;
+	drm_client_dev_acquire_outputs(dev);
+	radeon_rs4xx_hardware_transaction_end(rdev);
+}
+#endif
+
 static const struct vga_switcheroo_client_ops radeon_switcheroo_ops = {
 	.set_gpu_state = radeon_switcheroo_set_state,
-	.reprobe = NULL,
 	.can_switch = radeon_switcheroo_can_switch,
+#if RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+	.pre_switch = radeon_switcheroo_pre_switch,
+#endif
 };
 
 /**
@@ -2116,7 +2155,12 @@ int radeon_device_init(struct radeon_device *rdev,
 	/* if we have > 1 VGA cards, then disable the radeon VGA resources */
 	/* this will fail for cards that aren't VGA class devices, just
 	 * ignore it */
+#if RADEON_VGA_DECODE_DATA_ARG_PRESENT
+	r = vga_client_register(rdev->pdev, radeon_vga_set_decode_data,
+				rdev->pdev);
+#else
 	r = vga_client_register(rdev->pdev, radeon_vga_set_decode);
+#endif
 	if (r)
 		dev_warn(rdev->dev,
 			 "VGA arbiter client registration failed: %d\n", r);

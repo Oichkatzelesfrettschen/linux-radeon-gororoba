@@ -422,7 +422,7 @@ EXPECTED_FUNCTION_SHA256 = {
     (
         "radeon_device.c",
         "radeon_device_init",
-    ): "e32ed95fa2998ed90c16ebe8fc788817943a96ea156e2de0351078dc1ef64568",
+    ): "e054fa2c63cdc67c97e01234718a1d673e03b686af527055dd731e6aa3ccefac",
     (
         "radeon_device.c",
         "radeon_vram_location",

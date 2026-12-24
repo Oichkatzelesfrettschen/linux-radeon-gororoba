@@ -20,6 +20,8 @@ classes; a closed item names its proof, and an open item names its gate.
   RS48X, or Palm classification in `docs/base-delta-map.tsv`, with exact
   commit-path coverage checked by
   `scripts/check_source_delta_map.py`.
+  `docs/upstream-radeon-commit-classification.tsv` gives each subtree commit of
+  v6.18..v6.18.71 and v7.1..v7.4 its class, disposition, and reason.
 - Per-hunk provenance with recorded search universe and
   confirmed/likely/unproven labels: radeon-custom Step 5 artifacts.
 - Legacy series corrected to exact-context application. pkgrel 90 applied

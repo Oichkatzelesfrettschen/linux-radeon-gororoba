@@ -156,6 +156,17 @@ ROOTS = (
         r"radeon_rs4xx_hardware_transaction_end \( rdev \) ;",
     ),
     TransactionRoot(
+        "switcheroo-output-takeover",
+        SUBTREE / "radeon_device.c",
+        "radeon_switcheroo_pre_switch",
+        TRANSACTION_BEGIN,
+        1,
+        "drm_client_dev_acquire_outputs",
+        r"if \( radeon_rs4xx_hardware_transaction_begin \( rdev \) \) "
+        r"return ; drm_client_dev_acquire_outputs \( dev \) ; "
+        r"radeon_rs4xx_hardware_transaction_end \( rdev \) ;",
+    ),
+    TransactionRoot(
         "fbdev-destroy",
         SUBTREE / "radeon_fbdev.c",
         "radeon_fbdev_destroy_pinned_object",
@@ -1394,6 +1405,13 @@ static int radeon_rs4xx_hardware_state_errno(int state)
 {
 \treturn -EIO;
 }
+static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)
+{
+\tif (radeon_rs4xx_hardware_transaction_begin(rdev))
+\t\treturn;
+\tdrm_client_dev_acquire_outputs(dev);
+\tradeon_rs4xx_hardware_transaction_end(rdev);
+}
 static bool radeon_rs4xx_hardware_target(const struct radeon_device *rdev)
 {
 \treturn true;
@@ -2196,6 +2214,24 @@ def selftest(root: Path) -> int:
             "\tradeon_rs4xx_hardware_transaction_end(rdev);",
             "\tradeon_rs4xx_hardware_transaction_end(rdev);\n"
             "\tret = ttm_bo_vm_access(vma, addr, buf, len, write);",
+        ),
+        (
+            "transaction end precedes switcheroo output takeover",
+            SUBTREE / "radeon_device.c",
+            "\tdrm_client_dev_acquire_outputs(dev);\n"
+            "\tradeon_rs4xx_hardware_transaction_end(rdev);",
+            "\tradeon_rs4xx_hardware_transaction_end(rdev);\n"
+            "\tdrm_client_dev_acquire_outputs(dev);",
+        ),
+        (
+            "switcheroo output takeover uses a reader admission",
+            SUBTREE / "radeon_device.c",
+            "\tif (radeon_rs4xx_hardware_transaction_begin(rdev))\n"
+            "\t\treturn;\n"
+            "\tdrm_client_dev_acquire_outputs(dev);",
+            "\tif (radeon_rs4xx_hardware_access_begin(rdev))\n"
+            "\t\treturn;\n"
+            "\tdrm_client_dev_acquire_outputs(dev);",
         ),
         (
             "post-increment parked revalidation removed",

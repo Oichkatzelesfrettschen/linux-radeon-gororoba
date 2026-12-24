@@ -201,6 +201,20 @@ EOF
     echo "  CALIBRATION FAIL: DRM client compatibility" >&2
     fails=$((fails + 1))
   fi
+  if "$PYTHON" "$script_root/scripts/check_radeon_header_compat.py" \
+      --root "$script_root" --selftest; then
+    echo "  ok: header-selected call forms reject their source and probe mutants"
+  else
+    echo "  CALIBRATION FAIL: header-selected call forms" >&2
+    fails=$((fails + 1))
+  fi
+  if "$PYTHON" "$script_root/scripts/check_radeon_align_pitch.py" \
+      --root "$script_root" --selftest; then
+    echo "  ok: dumb-buffer pitch arithmetic rejects its overflow mutants"
+  else
+    echo "  CALIBRATION FAIL: dumb-buffer pitch arithmetic" >&2
+    fails=$((fails + 1))
+  fi
   if "$PYTHON" "$script_root/scripts/test_rs480_index_selector_arming.py" \
       --root "$script_root" --selftest; then
     echo "  ok: index-selector arming rejects its known-bad gates"
@@ -209,7 +223,7 @@ EOF
     fails=$((fails + 1))
   fi
   [ "$fails" -eq 0 ] || { echo "module build gate calibration: FAIL ($fails)" >&2; exit 1; }
-  echo "module build gate calibration: 4 warning verdicts, 2 profile verdicts, 4 identity verdicts, 2 root verdicts, fbdev allocation compatibility, DRM client compatibility, and index-selector arming"
+  echo "module build gate calibration: 4 warning verdicts, 2 profile verdicts, 4 identity verdicts, 2 root verdicts, fbdev allocation compatibility, DRM client compatibility, header-selected call forms, dumb-buffer pitch arithmetic, and index-selector arming"
   exit 0
 fi
 
@@ -218,6 +232,10 @@ repo_root=$(git rev-parse --show-toplevel) || { echo "not inside a git repo" >&2
 "$PYTHON" "$repo_root/scripts/check_radeon_fbdev_allocation_compat.py" \
   --root "$repo_root" || exit 2
 "$PYTHON" "$repo_root/scripts/check_radeon_drm_client_compat.py" \
+  --root "$repo_root" || exit 2
+"$PYTHON" "$repo_root/scripts/check_radeon_header_compat.py" \
+  --root "$repo_root" || exit 2
+"$PYTHON" "$repo_root/scripts/check_radeon_align_pitch.py" \
   --root "$repo_root" || exit 2
 "$PYTHON" "$repo_root/scripts/test_rs480_index_selector_arming.py" \
   --root "$repo_root" || exit 2
