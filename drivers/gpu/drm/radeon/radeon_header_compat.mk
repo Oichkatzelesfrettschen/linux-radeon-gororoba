@@ -21,12 +21,17 @@ radeon_switcheroo_pre_switch_declaration := void (*pre_switch)(struct pci_dev *
 radeon_client_acquire_outputs_declaration := void drm_client_dev_acquire_outputs(struct drm_device *dev)
 radeon_switcheroo_pre_switch_declared := $(call radeon_header_declares,linux/vga_switcheroo.h,$(radeon_switcheroo_pre_switch_declaration))
 radeon_client_acquire_outputs_declared := $(call radeon_header_declares,drm/drm_client_event.h,$(radeon_client_acquire_outputs_declaration))
-radeon_switcheroo_pre_switch_present := $(if $(filter 11,$(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared)),1,0)
+ifeq ($(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared),10)
+$(error vga_switcheroo declares pre_switch without the DRM client output takeover: $(srctree)/include/drm/drm_client_event.h)
+endif
+radeon_switcheroo_pre_switch_present := $(radeon_switcheroo_pre_switch_declared)
 
 ccflags-y += -DRADEON_SWITCHEROO_PRE_SWITCH_PRESENT=$(radeon_switcheroo_pre_switch_present)
 
-# The PCI core caches the secondary bus number that firmware gave a bridge.
-radeon_pci_fw_sec_busnr_present := $(call radeon_header_declares,linux/pci.h,fw_sec_busnr;)
+# The PCI core caches the secondary bus number that firmware gave a bridge. The
+# bare field name keeps an annotated declaration visible, and a match outside
+# the structure stops the compiler at the missing member.
+radeon_pci_fw_sec_busnr_present := $(call radeon_header_declares,linux/pci.h,fw_sec_busnr)
 
 ccflags-y += -DRADEON_PCI_FW_SEC_BUSNR_PRESENT=$(radeon_pci_fw_sec_busnr_present)
 

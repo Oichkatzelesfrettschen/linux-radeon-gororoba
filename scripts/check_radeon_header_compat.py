@@ -27,7 +27,9 @@ class Capability:
     ``declaring`` maps each header below include/ to text that carries the
     interface, and ``lacking`` maps the same headers to text without it. The
     flag is 1 only when every header declares its part. ``branches`` holds the
-    exact conditional blocks that consume the flag in ``source``.
+    exact conditional blocks that consume the flag in ``source``. ``requires``
+    names a header whose declaration obliges the others: the probe stops with
+    ``refusal`` when that header declares the interface alone.
     """
 
     flag: str
@@ -35,6 +37,8 @@ class Capability:
     lacking: dict[str, str]
     source: str
     branches: tuple[str, ...]
+    requires: str = ""
+    refusal: str = ""
 
 
 CAPABILITIES = (
@@ -97,12 +101,17 @@ CAPABILITIES = (
         branches=(
             "#ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
             '#error "Radeon switcheroo output takeover was not resolved by Kbuild"\n'
-            "#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
-            "static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)\n",
+            "#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n",
+            "\tif (radeon_rs4xx_hardware_access_begin(rdev))\n"
+            "\t\treturn;\n"
+            "\tdrm_client_dev_acquire_outputs(dev);\n"
+            "\tradeon_rs4xx_hardware_access_end(rdev);\n",
             "#if RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
             "\t.pre_switch = radeon_switcheroo_pre_switch,\n"
             "#endif\n",
         ),
+        requires="linux/vga_switcheroo.h",
+        refusal="declares pre_switch without the DRM client output takeover",
     ),
     Capability(
         flag="RADEON_PCI_FW_SEC_BUSNR_PRESENT",
@@ -207,7 +216,15 @@ def validate(root: Path) -> None:
         for path in capability.declaring:
             partial = dict(capability.declaring)
             partial[path] = capability.lacking[path]
-            require_flag(fragment, merged_headers(partial), capability, 0)
+            if capability.requires and path != capability.requires:
+                code, _, err = probe(fragment, merged_headers(partial))
+                require(code != 0, f"{capability.flag} accepts a partial interface")
+                require(
+                    capability.refusal in err,
+                    f"{capability.flag} refuses without naming the mechanism",
+                )
+            else:
+                require_flag(fragment, merged_headers(partial), capability, 0)
 
             absent = merged_headers(capability.declaring)
             del absent[path]
@@ -270,7 +287,13 @@ def selftest(root: Path) -> int:
             "$(error missing target kernel header: $(srctree)/include/$(1))",
             "0",
         )
-        count += 2
+        reject(
+            "tolerated partial takeover",
+            fragment,
+            "$(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared),10)",
+            "$(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared),xx)",
+        )
+        count += 3
     return count
 
 
