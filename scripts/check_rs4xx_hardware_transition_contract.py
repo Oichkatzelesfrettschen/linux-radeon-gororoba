@@ -25,7 +25,7 @@ PCI_AUTHORITY = Path("policy/pci-runtime-resume-rollback-authority.toml")
 UPSTREAM_BASE = Path("UPSTREAM_BASE.toml")
 RADEON = Path("drivers/gpu/drm/radeon")
 EXPECTED_PCI_AUTHORITY_SHA256 = (
-    "8216c65513cb7a0dd2d6aa915d2ae1bc6521fddcdb959d8d1bbb80fcff7009b7"
+    "0088a2d3291ae12c9b323a81049abb75f4f9520c7df8c218383cb927436f5299"
 )
 POLICY_COLUMNS = (
     "mechanism",
@@ -735,7 +735,7 @@ def check_runtime_pm_failure_restoration(root: Path) -> None:
         observed_commits
         == {
             "6.18": upstream["commit"],
-            "7.1": upstream["target"]["mainline"]["commit"],
+            "7.4": upstream["target"]["mainline"]["commit"],
         },
         "PCI runtime rollback authority commit set differs",
     )

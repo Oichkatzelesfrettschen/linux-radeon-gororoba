@@ -29,7 +29,7 @@ EXPECTED_POLICY_SHA256 = (
     "7989b95a246e4c561d1087495d9c94f61e82df1448d9976e6c3237da1b4d0622"
 )
 EXPECTED_TTM_AUTHORITY_SHA256 = (
-    "d49d884ec32024abaa044ec3abb4015244b00975d681e077cc39214a0c78096a"
+    "d2d3a9f934667a837c5f69b861023e2015487f8ed1a411ca548ba4b184048e17"
 )
 GART_DIRECT_PREFIX_SHA256 = {
     "range": "892932bfd330e1d916f282e5822781f97ab1986420156fab8e096e1d65268480",
@@ -927,7 +927,7 @@ def check_ttm_authority(root: Path) -> None:
     upstream = tomllib.loads((root / UPSTREAM_BASE).read_text(encoding="utf-8"))
     expected_commits = {
         "6.18": upstream["commit"],
-        "7.1": upstream["target"]["mainline"]["commit"],
+        "7.4": upstream["target"]["mainline"]["commit"],
     }
     observed_commits = {
         entry["kernel"]: entry["commit"] for entry in authority["authority"]

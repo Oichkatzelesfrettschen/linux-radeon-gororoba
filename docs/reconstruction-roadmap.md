@@ -8,7 +8,7 @@ classes; a closed item names its proof, and an open item names its gate.
 ## Closed
 
 - Upstream base pinned by peeled commit and subtree tree object:
-  `UPSTREAM_BASE.toml` (v6.18 base and the v7.1 mainline target).
+  `UPSTREAM_BASE.toml` (v6.18 base and the v7.4 mainline target).
 - Driver subtree imported from the pinned base with a committed pristine
   manifest and import calibration in CI:
   `migration/input/legacy-base-source-manifest.tsv`, materialized from
@@ -56,13 +56,14 @@ classes; a closed item names its proof, and an open item names its gate.
 - Per-commit reconstruction validation executes plans, checkers, build
   harnesses, and policy from the protected base SHA:
   `.github/workflows/reconstruction-history.yml`.
-- Each protected-base planning or prefix-build job uses a repository-scoped
-  read-only deploy key to materialize the pinned private packaging input. The
-  job verifies the seven input hashes, removes the private checkout, and then
+- Each protected-base planning, prefix-build, or completeness job checks out
+  the pinned public packaging input without a stored credential. The job
+  verifies the seven input hashes, removes the packaging checkout, and then
   validates from its runner-local oracle directory without trusting an
   interjob artifact transfer. `scripts/check_reconstruction_oracle_workflow.py`
-  proves that both jobs retain that sequence and rejects a lost pin, transfer,
-  or cleanup boundary.
+  proves that the three jobs retain that sequence and rejects a lost pin,
+  transfer, or cleanup boundary, a stored credential, a wider permission, and
+  a checkout that keeps its token.
 - B14 and M24 regenerate every safe-register target from source. The ten
   outputs shipped by the legacy payload must match its pinned size and
   SHA-256 identities: `scripts/check_generated_register_outputs.py`.

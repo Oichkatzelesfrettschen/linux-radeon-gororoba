@@ -204,7 +204,7 @@ The admission state stops future fault and callback work. Both mechanisms are
 required because a state flag cannot retract a CPU page-table entry.
 
 `radeon_fbdev_fb_mmap` owns a separate persistent mapping boundary. Linux 6.18
-and 7.1 `drivers/video/fbdev/core/fb_chrdev.c:fb_mmap` call
+and 7.4 `drivers/video/fbdev/core/fb_chrdev.c:fb_mmap` call
 `info->fbops->fb_mmap` under `info->mm_lock`. The Radeon callback derives
 `rdev` through `info->par`, `fb_helper->dev`, and `dev_private`. RS400 and
 RS480 then return `-ENODEV` before `fb_io_mmap`. Linux
@@ -264,8 +264,11 @@ disables the PCI device only when enablement succeeded, saves the cleaned PCI
 state, restores the ATPX-derived D3cold or D3hot state, and publishes
 `DRM_SWITCH_POWER_DYNAMIC_OFF` for a valid retry. Both failure branches return
 their original error. `policy/pci-runtime-resume-rollback-authority.toml` pins
-the Linux 6.18 and 7.1 PCI and runtime-PM sources that define this ownership
-split.
+the Linux 6.18 and 7.4 PCI and runtime-PM sources that define this ownership
+split. Both kernels turn a callback's `-EACCES` into `-EAGAIN` and never latch
+`-EAGAIN` or `-EBUSY`. Linux 6.18 latches every other resume error in
+`power.runtime_error` and refuses a later runtime resume with `-EINVAL`, and
+Linux 7.4 latches the other suspend errors alone and permits the retry.
 
 ## Unload and ownership retention
 
@@ -403,12 +406,12 @@ Bounded lexical queries record the exact fbops assignment count and use a
 brace-scoped function query to bind that assignment to
 `radeon_fbdev_driver_fbdev_probe`. Declared edges record Linux
 `drivers/video/fbdev/core/fb_chrdev.c:fb_mmap` callback selection and the
-guarded `fb_io_mmap` terminal call. Linux 6.18 and 7.1
+guarded `fb_io_mmap` terminal call. Linux 6.18 and 7.4
 `drivers/pci/pci-driver.c:pci_device_remove` call `drv->remove`; the declared
 PCI removal edge uses that framework symbol and the exact Radeon callback
 target.
 
-`policy/rs4xx-ttm-retention-authority.toml` pins the Linux 6.18 and 7.1 TTM,
+`policy/rs4xx-ttm-retention-authority.toml` pins the Linux 6.18 and 7.4 TTM,
 GEM, PRIME, and AGP sources that define callback return types, cleanup order,
 resource release, SG ownership, and accounting. The PCI runtime authority file
 pins the matching PCI core and runtime-PM implementations. Its PCI core rows
