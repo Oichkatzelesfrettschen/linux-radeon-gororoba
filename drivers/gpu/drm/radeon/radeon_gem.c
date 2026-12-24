@@ -958,6 +958,10 @@ int radeon_align_pitch(struct radeon_device *rdev, int width, int cpp, bool tile
 	int pitch_mask = 0;
 	int pitch;
 
+	/* A u32 caller width above INT_MAX arrives negative. */
+	if (width < 0)
+		return 0;
+
 	switch (cpp) {
 	case 1:
 		pitch_mask = align_large ? 255 : 127;
