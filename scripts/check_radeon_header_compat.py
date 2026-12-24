@@ -102,6 +102,9 @@ CAPABILITIES = (
             "#ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
             '#error "Radeon switcheroo output takeover was not resolved by Kbuild"\n'
             "#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n",
+            "\tif (!dev || !dev->dev_private)\n"
+            "\t\treturn;\n"
+            "\trdev = dev->dev_private;\n",
             "\tif (radeon_rs4xx_hardware_transaction_begin(rdev))\n"
             "\t\treturn;\n"
             "\tdrm_client_dev_acquire_outputs(dev);\n"
@@ -293,7 +296,15 @@ def selftest(root: Path) -> int:
             "$(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared),10)",
             "$(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared),xx)",
         )
-        count += 3
+        reject(
+            "takeover without driver data",
+            fixture / DRIVER_ROOT / "radeon_device.c",
+            "\tif (!dev || !dev->dev_private)\n"
+            "\t\treturn;\n"
+            "\trdev = dev->dev_private;\n",
+            "\trdev = dev->dev_private;\n",
+        )
+        count += 4
     return count
 
 

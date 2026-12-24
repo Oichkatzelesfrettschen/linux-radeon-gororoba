@@ -1914,8 +1914,9 @@ static bool radeon_switcheroo_can_switch(struct pci_dev *pdev)
 #error "Radeon switcheroo output takeover was not resolved by Kbuild"
 #elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
 /* RS4xx terminal retention keeps this client registered after the driver data
- * is cleared, and a parked device refuses display work, so both states leave
- * the outputs with their current owner.
+ * is cleared, and a parked device refuses display work, so both states skip
+ * the DRM client takeover.  The callback returns void, so vga_switcheroo still
+ * switches the mux.
  */
 static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)
 {
