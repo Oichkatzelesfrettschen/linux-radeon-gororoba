@@ -1913,11 +1913,22 @@ static bool radeon_switcheroo_can_switch(struct pci_dev *pdev)
 #ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
 #error "Radeon switcheroo output takeover was not resolved by Kbuild"
 #elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+/* RS4xx terminal retention keeps this client registered after the driver data
+ * is cleared, and a parked device refuses display work, so both states leave
+ * the outputs with their current owner.
+ */
 static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)
 {
 	struct drm_device *dev = pci_get_drvdata(pdev);
+	struct radeon_device *rdev;
 
+	if (!dev || !dev->dev_private)
+		return;
+	rdev = dev->dev_private;
+	if (radeon_rs4xx_hardware_access_begin(rdev))
+		return;
 	drm_client_dev_acquire_outputs(dev);
+	radeon_rs4xx_hardware_access_end(rdev);
 }
 #endif
 
