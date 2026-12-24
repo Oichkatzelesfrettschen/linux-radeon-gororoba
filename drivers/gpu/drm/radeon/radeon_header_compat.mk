@@ -15,6 +15,16 @@ radeon_vga_decode_data_arg_present := $(call radeon_header_declares,linux/vgaarb
 
 ccflags-y += -DRADEON_VGA_DECODE_DATA_ARG_PRESENT=$(radeon_vga_decode_data_arg_present)
 
+# vga_switcheroo asks the client to take over the outputs before a switch, and
+# the DRM client library supplies the takeover.
+radeon_switcheroo_pre_switch_declaration := void (*pre_switch)(struct pci_dev *
+radeon_client_acquire_outputs_declaration := void drm_client_dev_acquire_outputs(struct drm_device *dev)
+radeon_switcheroo_pre_switch_declared := $(call radeon_header_declares,linux/vga_switcheroo.h,$(radeon_switcheroo_pre_switch_declaration))
+radeon_client_acquire_outputs_declared := $(call radeon_header_declares,drm/drm_client_event.h,$(radeon_client_acquire_outputs_declaration))
+radeon_switcheroo_pre_switch_present := $(if $(filter 11,$(radeon_switcheroo_pre_switch_declared)$(radeon_client_acquire_outputs_declared)),1,0)
+
+ccflags-y += -DRADEON_SWITCHEROO_PRE_SWITCH_PRESENT=$(radeon_switcheroo_pre_switch_present)
+
 ifdef RADEON_HEADER_COMPAT_QUERY
 .PHONY: radeon-header-compat-query
 radeon-header-compat-query:

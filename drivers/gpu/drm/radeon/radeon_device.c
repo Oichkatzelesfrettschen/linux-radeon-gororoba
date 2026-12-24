@@ -1910,9 +1910,23 @@ static bool radeon_switcheroo_can_switch(struct pci_dev *pdev)
 	return atomic_read(&dev->open_count) == 0;
 }
 
+#ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+#error "Radeon switcheroo output takeover was not resolved by Kbuild"
+#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)
+{
+	struct drm_device *dev = pci_get_drvdata(pdev);
+
+	drm_client_dev_acquire_outputs(dev);
+}
+#endif
+
 static const struct vga_switcheroo_client_ops radeon_switcheroo_ops = {
 	.set_gpu_state = radeon_switcheroo_set_state,
 	.can_switch = radeon_switcheroo_can_switch,
+#if RADEON_SWITCHEROO_PRE_SWITCH_PRESENT
+	.pre_switch = radeon_switcheroo_pre_switch,
+#endif
 };
 
 /**

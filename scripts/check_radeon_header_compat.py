@@ -71,6 +71,39 @@ CAPABILITIES = (
             "#endif\n",
         ),
     ),
+    Capability(
+        flag="RADEON_SWITCHEROO_PRE_SWITCH_PRESENT",
+        declaring={
+            "linux/vga_switcheroo.h": (
+                "struct vga_switcheroo_client_ops {\n"
+                "\tvoid (*pre_switch)(struct pci_dev *dev);\n"
+                "};\n"
+            ),
+            "drm/drm_client_event.h": (
+                "void drm_client_dev_acquire_outputs(struct drm_device *dev);\n"
+            ),
+        },
+        lacking={
+            "linux/vga_switcheroo.h": (
+                "struct vga_switcheroo_client_ops {\n"
+                "\tvoid (*reprobe)(struct pci_dev *dev);\n"
+                "};\n"
+            ),
+            "drm/drm_client_event.h": (
+                "void drm_client_dev_hotplug(struct drm_device *dev);\n"
+            ),
+        },
+        source="radeon_device.c",
+        branches=(
+            "#ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
+            '#error "Radeon switcheroo output takeover was not resolved by Kbuild"\n'
+            "#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
+            "static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)\n",
+            "#if RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
+            "\t.pre_switch = radeon_switcheroo_pre_switch,\n"
+            "#endif\n",
+        ),
+    ),
 )
 
 
