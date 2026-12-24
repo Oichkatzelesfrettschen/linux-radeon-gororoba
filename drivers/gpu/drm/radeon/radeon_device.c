@@ -1925,10 +1925,11 @@ static void radeon_switcheroo_pre_switch(struct pci_dev *pdev)
 	if (!dev || !dev->dev_private)
 		return;
 	rdev = dev->dev_private;
-	if (radeon_rs4xx_hardware_access_begin(rdev))
+	/* The takeover runs modeset callbacks, so it is a transaction root. */
+	if (radeon_rs4xx_hardware_transaction_begin(rdev))
 		return;
 	drm_client_dev_acquire_outputs(dev);
-	radeon_rs4xx_hardware_access_end(rdev);
+	radeon_rs4xx_hardware_transaction_end(rdev);
 }
 #endif
 

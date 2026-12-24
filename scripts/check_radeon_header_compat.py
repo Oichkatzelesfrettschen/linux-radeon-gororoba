@@ -102,10 +102,10 @@ CAPABILITIES = (
             "#ifndef RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
             '#error "Radeon switcheroo output takeover was not resolved by Kbuild"\n'
             "#elif RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n",
-            "\tif (radeon_rs4xx_hardware_access_begin(rdev))\n"
+            "\tif (radeon_rs4xx_hardware_transaction_begin(rdev))\n"
             "\t\treturn;\n"
             "\tdrm_client_dev_acquire_outputs(dev);\n"
-            "\tradeon_rs4xx_hardware_access_end(rdev);\n",
+            "\tradeon_rs4xx_hardware_transaction_end(rdev);\n",
             "#if RADEON_SWITCHEROO_PRE_SWITCH_PRESENT\n"
             "\t.pre_switch = radeon_switcheroo_pre_switch,\n"
             "#endif\n",
