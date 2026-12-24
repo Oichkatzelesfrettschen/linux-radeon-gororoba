@@ -16,6 +16,7 @@ class WorkflowError(Exception):
 PINNED_PACKAGING_REF = "210e2b06c0266e316f08eb0b2b3e9832884c43de"
 ORACLE_ROOT = '"$RUNNER_TEMP/reconstruction-oracle"'
 JOB_HEADER = re.compile(r"^  ([a-z][a-z0-9-]*):\n", re.MULTILINE)
+STORED_CREDENTIAL = re.compile(r"\$\{\{[^}]*\bsecrets\b|^\s*secrets:", re.MULTILINE)
 
 
 def job_block(workflow: str, job_name: str) -> str:
@@ -48,11 +49,10 @@ def check_materialization_job(workflow: str, job_name: str) -> None:
         "repository: Oichkatzelesfrettschen/radeon-custom",
         f"ref: {PINNED_PACKAGING_REF}",
         "path: packaging",
-        "ssh-key: ${{ secrets.RADEON_CUSTOM_READ_DEPLOY_KEY }}",
         "Materialize hash-verified migration input",
         "control/scripts/materialize_migration_input.py",
         f"--output {ORACLE_ROOT}",
-        "Discard private-repository checkout\n        if: always()",
+        "Discard packaging checkout\n        if: always()",
         'packaging_path="$GITHUB_WORKSPACE/packaging"',
         'rm -rf -- "$packaging_path"',
         f"--oracle-root {ORACLE_ROOT}",
@@ -67,12 +67,12 @@ def check_materialization_job(workflow: str, job_name: str) -> None:
     require_order(
         block,
         "Materialize hash-verified migration input",
-        "Discard private-repository checkout",
+        "Discard packaging checkout",
         context,
     )
     require_order(
         block,
-        "Discard private-repository checkout",
+        "Discard packaging checkout",
         f"--oracle-root {ORACLE_ROOT}",
         context,
     )
@@ -87,6 +87,16 @@ def validate(workflow: str) -> None:
         raise WorkflowError("workflow uploads a migration oracle for interjob transfer")
     if "reconstruction-oracle-${" in workflow:
         raise WorkflowError("workflow names an interjob reconstruction oracle artifact")
+    if STORED_CREDENTIAL.search(workflow):
+        raise WorkflowError("workflow reads a stored credential; every input is public")
+    if re.findall(r"^ *permissions:.*\n(?: +\S+: \S+\n)*", workflow, re.MULTILINE) != [
+        "permissions:\n  contents: read\n"
+    ]:
+        raise WorkflowError("workflow permissions differ from one contents: read block")
+    if workflow.count("uses: actions/checkout") != workflow.count(
+        "persist-credentials: false"
+    ):
+        raise WorkflowError("a checkout keeps its token in the worktree")
 
     plan = job_block(workflow, "history-plan")
     if "needs:" in plan:
@@ -121,6 +131,24 @@ def self_test(workflow: str) -> int:
                 "Upload sanitized migration input",
                 1,
             ),
+            workflow.replace(
+                "path: packaging",
+                "path: packaging\n          ssh-key: ${{ secrets.PACKAGING_READ_KEY }}",
+                1,
+            ),
+            workflow.replace(
+                "jobs:\n", "env:\n  TOKEN: ${{ secrets['ANY'] }}\njobs:\n", 1
+            ),
+            workflow.replace(
+                "  kernel-lanes:\n", "  kernel-lanes:\n    secrets: inherit\n", 1
+            ),
+            workflow.replace("contents: read", "contents: write", 1),
+            workflow.replace(
+                "  kernel-lanes:\n",
+                "  kernel-lanes:\n    permissions:\n      contents: write\n",
+                1,
+            ),
+            workflow.replace("persist-credentials: false", "persist-credentials: true", 1),
         )
         for mutation in mutations:
             try:

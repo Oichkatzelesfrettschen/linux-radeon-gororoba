@@ -1,11 +1,14 @@
-# Radeon source files carrying the v6.18 to v7.1 compatibility boundary.
+# Radeon source files carrying the v6.18 to v7.4 compatibility boundary.
 Makefile
 atombios_crtc.c
 radeon.h
+radeon_bios.c
 radeon_device.c
+radeon_drm_client_compat.mk
 radeon_fbdev.c
 radeon_fbdev_compat.mk
 radeon_gem.c
+radeon_header_compat.mk
 radeon_irq_kms.c
 radeon_legacy_crtc.c
 radeon_mode.h

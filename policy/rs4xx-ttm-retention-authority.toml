@@ -63,8 +63,8 @@ path = "include/drm/drm_prime.h"
 sha256 = "4b3362896d4752b57c5d9ffffd905080193292c15443e01e173b23c77a869c5f"
 
 [[authority]]
-kernel = "7.1"
-commit = "8cd9520d35a6c38db6567e97dd93b1f11f185dc6"
+kernel = "7.4"
+commit = "87b69755cfd30f028f8f8822a7f1ea88036f7d88"
 
 [[authority.file]]
 path = "drivers/gpu/drm/ttm/ttm_tt.c"
@@ -76,19 +76,19 @@ sha256 = "9669a71f6de780ee704a4195e784065b56d4742ccfd2b04fe944bba4796b54ab"
 
 [[authority.file]]
 path = "drivers/gpu/drm/ttm/ttm_bo.c"
-sha256 = "7dcd5c06f1fb699d583c8318830965b701313fc701ba737ce17ff1bec49026b6"
+sha256 = "f578f431538329f7fe45f43cefe429589b2de6678347ebc35ea8e724998ad596"
 
 [[authority.file]]
 path = "drivers/gpu/drm/ttm/ttm_resource.c"
-sha256 = "8d2a303845ff5d1fb750f2550c915bbc40d0db810b850d2e071c506ff66a91e5"
+sha256 = "ddb4fab4fda77035074dda5092fafbc12c73b948cd827aabebc2ac1ddcf6dff9"
 
 [[authority.file]]
 path = "drivers/gpu/drm/drm_gem.c"
-sha256 = "8fed8cbf088cf9c185528f7287f6764e73de1156ae373e74ced09859c5486293"
+sha256 = "2e26735de595eaae50d2be8aeb517eef36f40204999f788b6e625ee216601d45"
 
 [[authority.file]]
 path = "drivers/gpu/drm/drm_prime.c"
-sha256 = "740c746439a9a94e5bff6dbbcd14cfa07447cdf63749bb23886cffe706236bd0"
+sha256 = "4ad6a2af6c2879ed98f01fe3592f924e71a98f5a61ea3a1620fe840a0e3bdf5f"
 
 [[authority.file]]
 path = "include/drm/ttm/ttm_device.h"

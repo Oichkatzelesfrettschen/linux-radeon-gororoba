@@ -23,9 +23,9 @@ import_script = "scripts/import-upstream-radeon.sh"
 # is performed by the importer rather than asserted here.
 signature_verified = false
 
-# The second build target. The driver subtree differs from the base in 46 files,
+# The second build target. The driver subtree differs from the base in 54 files,
 # and the snapshot's version-compat class is what lets one source serve both.
 [target.mainline]
-tag = "v7.1"
-commit = "8cd9520d35a6c38db6567e97dd93b1f11f185dc6"
-subtree_tree = "0424c540fe93a2551dc79e4f9cbded9542be3212"
+tag = "v7.4"
+commit = "87b69755cfd30f028f8f8822a7f1ea88036f7d88"
+subtree_tree = "3ef1bb27c22b03469101ff812695e61788914a21"

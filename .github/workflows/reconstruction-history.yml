@@ -44,7 +44,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
           clean: true
-          ssh-key: ${{ secrets.RADEON_CUSTOM_READ_DEPLOY_KEY }}
 
       - name: Materialize hash-verified migration input
         run: |
@@ -53,7 +52,7 @@ jobs:
             --packaging-root packaging \
             --output "$RUNNER_TEMP/reconstruction-oracle"
 
-      - name: Discard private-repository checkout
+      - name: Discard packaging checkout
         if: always()
         run: |
           packaging_path="$GITHUB_WORKSPACE/packaging"
@@ -113,7 +112,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
           clean: true
-          ssh-key: ${{ secrets.RADEON_CUSTOM_READ_DEPLOY_KEY }}
 
       - name: Materialize hash-verified migration input
         run: |
@@ -122,7 +120,7 @@ jobs:
             --packaging-root packaging \
             --output "$RUNNER_TEMP/reconstruction-oracle"
 
-      - name: Discard private-repository checkout
+      - name: Discard packaging checkout
         if: always()
         run: |
           packaging_path="$GITHUB_WORKSPACE/packaging"
@@ -252,7 +250,6 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
           clean: true
-          ssh-key: ${{ secrets.RADEON_CUSTOM_READ_DEPLOY_KEY }}
 
       - name: Materialize hash-verified migration input
         run: |
@@ -261,7 +258,7 @@ jobs:
             --packaging-root packaging \
             --output "$RUNNER_TEMP/reconstruction-oracle"
 
-      - name: Discard private-repository checkout
+      - name: Discard packaging checkout
         if: always()
         run: |
           packaging_path="$GITHUB_WORKSPACE/packaging"

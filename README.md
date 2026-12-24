@@ -260,7 +260,7 @@ selector is not a performance result. Exact RS482 payload, allocation-pressure,
 and replay verdicts remain owned by Steinmarder, while Vostro owns K8, HT, DRAM,
 address domain, PAT, MTRR, and event-scoped aperture observations.
 
-`policy/rs4xx-ttm-retention-authority.toml` pins the Linux 6.18 and 7.1 TTM,
+`policy/rs4xx-ttm-retention-authority.toml` pins the Linux 6.18 and 7.4 TTM,
 GEM, PRIME, and AGP cleanup sources. It binds complete BO, detached translation
 table, page-accounting, resource-release, and imported-SG ownership claims to
 their exact upstream bytes. `policy/pci-runtime-resume-rollback-authority.toml`
