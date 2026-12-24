@@ -276,7 +276,7 @@ can wait for the outer reader while the unbind waits for reset. The transaction
 root removes the cycle and preserves one stable disposition
 for the complete buffer object.
 
-Linux v7.1 `ttm_tt_unpopulate` invokes the driver
+Linux v7.4 `ttm_tt_unpopulate` invokes the driver
 `ttm_tt_unpopulate` callback through a `void` interface, then clears populated
 state and releases global accounting. `ttm_bo_tt_destroy` invokes the driver
 destroy callback, then clears the buffer object's translation-table pointer.

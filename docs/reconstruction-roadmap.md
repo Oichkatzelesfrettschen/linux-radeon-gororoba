@@ -8,7 +8,7 @@ classes; a closed item names its proof, and an open item names its gate.
 ## Closed
 
 - Upstream base pinned by peeled commit and subtree tree object:
-  `UPSTREAM_BASE.toml` (v6.18 base and the v7.1 mainline target).
+  `UPSTREAM_BASE.toml` (v6.18 base and the v7.4 mainline target).
 - Driver subtree imported from the pinned base with a committed pristine
   manifest and import calibration in CI:
   `migration/input/legacy-base-source-manifest.tsv`, materialized from

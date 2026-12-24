@@ -469,8 +469,8 @@ interface_class = "kernel-path"
 resource_bounds = "eight states, two counted admission classes, and one transition owner"
 locking = "rs4xx_hardware_transition_lock, release and acquire state publication, counter drain wait queue, and exclusive_lock projection"
 error_contract = "RESETTING, SUSPENDING, and RESUMING return EBUSY; SUSPENDED returns EHOSTDOWN; shutdown returns ESHUTDOWN; PARKED returns EIO"
-state_initialization = "radeon_pci_probe uses devm_drm_dev_alloc and Linux v6.18 and v7.1 __devm_drm_dev_alloc use kzalloc; radeon_device_init explicitly publishes RADEON_RS4XX_HARDWARE_RUNNING with rs4xx_hardware_closing, rs4xx_hardware_transactions, and rs4xx_hardware_readers set to zero"
-initialization_source = "drivers/gpu/drm/radeon/radeon_drv.c:radeon_pci_probe;drivers/gpu/drm/radeon/radeon_device.c:radeon_device_init;linux-v6.18:drivers/gpu/drm/drm_drv.c:__devm_drm_dev_alloc;linux-v7.1:drivers/gpu/drm/drm_drv.c:__devm_drm_dev_alloc"
+state_initialization = "radeon_pci_probe uses devm_drm_dev_alloc and Linux v6.18 and v7.4 __devm_drm_dev_alloc use kzalloc; radeon_device_init explicitly publishes RADEON_RS4XX_HARDWARE_RUNNING with rs4xx_hardware_closing, rs4xx_hardware_transactions, and rs4xx_hardware_readers set to zero"
+initialization_source = "drivers/gpu/drm/radeon/radeon_drv.c:radeon_pci_probe;drivers/gpu/drm/radeon/radeon_device.c:radeon_device_init;linux-v6.18:drivers/gpu/drm/drm_drv.c:__devm_drm_dev_alloc;linux-v7.4:drivers/gpu/drm/drm_drv.c:__devm_drm_dev_alloc"
 tests = [
   "normal: initialized RUNNING state admits and balances one hardware epoch",
   "boundary: transition closure drains admitted transactions and readers before hardware ownership changes",
