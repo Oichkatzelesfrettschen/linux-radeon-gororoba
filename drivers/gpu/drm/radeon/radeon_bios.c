@@ -742,11 +742,15 @@ static bool radeon_acpi_vfct_bios(struct radeon_device *rdev)
 			rdev->bios = kmemdup(&vbios->VbiosContent,
 					     vhdr->ImageLength,
 					     GFP_KERNEL);
-			if (rdev->bios) {
-				rdev->bios_size = vhdr->ImageLength;
-				r = true;
+			if (!rdev->bios)
+				goto out;
+			rdev->bios_size = vhdr->ImageLength;
+			if (!radeon_bios_span_valid(rdev, 0, 2) ||
+			    rdev->bios[0] != 0x55 || rdev->bios[1] != 0xaa) {
+				radeon_bios_fini(rdev);
+				goto out;
 			}
-
+			r = true;
 			goto out;
 		}
 		offset += vhdr->ImageLength;
