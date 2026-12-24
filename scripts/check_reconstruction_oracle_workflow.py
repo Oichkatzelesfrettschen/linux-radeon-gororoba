@@ -16,6 +16,7 @@ class WorkflowError(Exception):
 PINNED_PACKAGING_REF = "210e2b06c0266e316f08eb0b2b3e9832884c43de"
 ORACLE_ROOT = '"$RUNNER_TEMP/reconstruction-oracle"'
 JOB_HEADER = re.compile(r"^  ([a-z][a-z0-9-]*):\n", re.MULTILINE)
+STORED_CREDENTIAL = re.compile(r"\$\{\{[^}]*\bsecrets\b|^\s*secrets:", re.MULTILINE)
 
 
 def job_block(workflow: str, job_name: str) -> str:
@@ -57,8 +58,6 @@ def check_materialization_job(workflow: str, job_name: str) -> None:
         f"--oracle-root {ORACLE_ROOT}",
     ):
         require_once(block, token, context)
-    if "secrets." in block:
-        raise WorkflowError(f"{context}: reads a stored credential for a public input")
     require_order(
         block,
         "Check out pinned packaging input",
@@ -88,6 +87,8 @@ def validate(workflow: str) -> None:
         raise WorkflowError("workflow uploads a migration oracle for interjob transfer")
     if "reconstruction-oracle-${" in workflow:
         raise WorkflowError("workflow names an interjob reconstruction oracle artifact")
+    if STORED_CREDENTIAL.search(workflow):
+        raise WorkflowError("workflow reads a stored credential; every input is public")
 
     plan = job_block(workflow, "history-plan")
     if "needs:" in plan:
@@ -126,6 +127,12 @@ def self_test(workflow: str) -> int:
                 "path: packaging",
                 "path: packaging\n          ssh-key: ${{ secrets.PACKAGING_READ_KEY }}",
                 1,
+            ),
+            workflow.replace(
+                "jobs:\n", "env:\n  TOKEN: ${{ secrets['ANY'] }}\njobs:\n", 1
+            ),
+            workflow.replace(
+                "  kernel-lanes:\n", "  kernel-lanes:\n    secrets: inherit\n", 1
             ),
         )
         for mutation in mutations:
