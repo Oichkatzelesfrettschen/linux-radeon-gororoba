@@ -104,6 +104,26 @@ CAPABILITIES = (
             "#endif\n",
         ),
     ),
+    Capability(
+        flag="RADEON_PCI_FW_SEC_BUSNR_PRESENT",
+        declaring={
+            "linux/pci.h": "struct pci_dev {\n\tunsigned char\tfw_sec_busnr;\n};\n",
+        },
+        lacking={
+            "linux/pci.h": "struct pci_dev {\n\tunsigned int\tdevfn;\n};\n",
+        },
+        source="radeon_bios.c",
+        branches=(
+            "#ifndef RADEON_PCI_FW_SEC_BUSNR_PRESENT\n"
+            '#error "Radeon firmware bus number source was not resolved by Kbuild"\n'
+            "#elif RADEON_PCI_FW_SEC_BUSNR_PRESENT\n"
+            "\tstruct pci_dev *bridge = pci_upstream_bridge(pdev);\n"
+            "\tu8 bus = bridge ? bridge->fw_sec_busnr : pdev->bus->number;\n"
+            "#else\n"
+            "\tu8 bus = pdev->bus->number;\n"
+            "#endif\n",
+        ),
+    ),
 )
 
 

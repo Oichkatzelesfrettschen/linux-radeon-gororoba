@@ -25,6 +25,11 @@ radeon_switcheroo_pre_switch_present := $(if $(filter 11,$(radeon_switcheroo_pre
 
 ccflags-y += -DRADEON_SWITCHEROO_PRE_SWITCH_PRESENT=$(radeon_switcheroo_pre_switch_present)
 
+# The PCI core caches the secondary bus number that firmware gave a bridge.
+radeon_pci_fw_sec_busnr_present := $(call radeon_header_declares,linux/pci.h,fw_sec_busnr;)
+
+ccflags-y += -DRADEON_PCI_FW_SEC_BUSNR_PRESENT=$(radeon_pci_fw_sec_busnr_present)
+
 ifdef RADEON_HEADER_COMPAT_QUERY
 .PHONY: radeon-header-compat-query
 radeon-header-compat-query:
