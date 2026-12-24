@@ -89,6 +89,14 @@ def validate(workflow: str) -> None:
         raise WorkflowError("workflow names an interjob reconstruction oracle artifact")
     if STORED_CREDENTIAL.search(workflow):
         raise WorkflowError("workflow reads a stored credential; every input is public")
+    if re.findall(r"^ *permissions:.*\n(?: +\S+: \S+\n)*", workflow, re.MULTILINE) != [
+        "permissions:\n  contents: read\n"
+    ]:
+        raise WorkflowError("workflow permissions differ from one contents: read block")
+    if workflow.count("uses: actions/checkout") != workflow.count(
+        "persist-credentials: false"
+    ):
+        raise WorkflowError("a checkout keeps its token in the worktree")
 
     plan = job_block(workflow, "history-plan")
     if "needs:" in plan:
@@ -134,6 +142,13 @@ def self_test(workflow: str) -> int:
             workflow.replace(
                 "  kernel-lanes:\n", "  kernel-lanes:\n    secrets: inherit\n", 1
             ),
+            workflow.replace("contents: read", "contents: write", 1),
+            workflow.replace(
+                "  kernel-lanes:\n",
+                "  kernel-lanes:\n    permissions:\n      contents: write\n",
+                1,
+            ),
+            workflow.replace("persist-credentials: false", "persist-credentials: true", 1),
         )
         for mutation in mutations:
             try:
