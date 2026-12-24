@@ -16,6 +16,18 @@ MAKEFILE_PATH = DRIVER_ROOT / "Makefile"
 SOURCE_PATH = DRIVER_ROOT / "radeon_fbdev.c"
 CAPABILITY = "RADEON_DRM_FB_HELPER_ALLOC_INFO_PRESENT"
 DECLARATION = "drm_fb_helper_alloc_info(struct drm_fb_helper *fb_helper)"
+HEADER_CAPABILITY = "RADEON_DRM_FBDEV_CLIENT_HEADER_PRESENT"
+DRM_HEADER = Path("include/drm/drm_fb_helper.h")
+CLIENT_HEADER = Path("include/drm/clients/drm_fbdev_helper.h")
+HEADER_BRANCH = (
+    f"#ifndef {HEADER_CAPABILITY}\n"
+    '#error "Radeon fbdev helper header was not resolved by Kbuild"\n'
+    f"#elif {HEADER_CAPABILITY}\n"
+    "#include <drm/clients/drm_fbdev_helper.h>\n"
+    "#else\n"
+    "#include <drm/drm_fb_helper.h>\n"
+    "#endif\n"
+)
 
 
 class CompatibilityError(Exception):
@@ -27,10 +39,12 @@ def require(condition: bool, message: str) -> None:
         raise CompatibilityError(message)
 
 
-def probe_make_fragment(fragment: Path, header_text: str | None) -> str:
+def probe_make_fragment(
+    fragment: Path, header_text: str | None, header_path: Path = DRM_HEADER
+) -> str:
     with tempfile.TemporaryDirectory(prefix="radeon-fbdev-compat.") as temp_name:
         temp_root = Path(temp_name)
-        header = temp_root / "include/drm/drm_fb_helper.h"
+        header = temp_root / header_path
         if header_text is not None:
             header.parent.mkdir(parents=True)
             header.write_text(header_text, encoding="utf-8")
@@ -92,6 +106,21 @@ def validate(root: Path) -> None:
         "compatibility result does not reach the compiler",
     )
 
+    require(
+        "$(srctree)/include/drm/clients/drm_fbdev_helper.h" in compat,
+        "compatibility probe does not read the DRM client library header",
+    )
+    require(
+        f"-D{HEADER_CAPABILITY}=$(radeon_drm_fbdev_client_header_present)" in compat,
+        "header selection does not reach the compiler",
+    )
+    require(
+        source.count(HEADER_BRANCH) == 1
+        and source.count("drm_fb_helper.h>") == 1
+        and source.count("drm_fbdev_helper.h>") == 1,
+        "fbdev helper include is not bound to the header capability",
+    )
+
     function_start = source.index("int radeon_fbdev_driver_fbdev_probe(")
     function_end = source.index("\nbool radeon_fbdev_robj_is_fb(", function_start)
     function = source[function_start:function_end]
@@ -113,7 +142,7 @@ def validate(root: Path) -> None:
         "struct fb_info *drm_fb_helper_alloc_info(struct drm_fb_helper *fb_helper);\n",
     )
     require(
-        f"{CAPABILITY}=1" in old_output,
+        f"{CAPABILITY}=1" in old_output and f"-D{HEADER_CAPABILITY}=0" in old_output,
         "exported allocator declaration does not select driver allocation",
     )
     new_output = probe_make_fragment(
@@ -123,6 +152,16 @@ def validate(root: Path) -> None:
     require(
         f"{CAPABILITY}=0" in new_output,
         "allocator absence does not select helper-owned allocation",
+    )
+    client_output = probe_make_fragment(
+        compat_path,
+        "struct drm_fb_helper { struct fb_info *info; };\n",
+        CLIENT_HEADER,
+    )
+    require(
+        f"-D{HEADER_CAPABILITY}=1" in client_output
+        and f"{CAPABILITY}=0" in client_output,
+        "DRM client library header does not select its include and allocation",
     )
     probe_make_fragment(compat_path, None)
 
@@ -148,8 +187,21 @@ def selftest(root: Path) -> None:
                 "#if 0\nerr_drm_framebuffer_unregister_private:",
                 1,
             ),
+            "header-version-guess": canonical.replace(
+                f"#elif {HEADER_CAPABILITY}",
+                "#elif LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)",
+                1,
+            ),
+            "header-swap": canonical.replace(
+                "#include <drm/clients/drm_fbdev_helper.h>\n#else\n"
+                "#include <drm/drm_fb_helper.h>",
+                "#include <drm/drm_fb_helper.h>\n#else\n"
+                "#include <drm/clients/drm_fbdev_helper.h>",
+                1,
+            ),
         }
         for mutant_name, mutant in mutants.items():
+            require(mutant != canonical, f"{mutant_name} mutant did not apply")
             source_path.write_text(mutant, encoding="utf-8")
             try:
                 validate(fixture)
@@ -158,7 +210,7 @@ def selftest(root: Path) -> None:
             else:
                 raise CompatibilityError(f"{mutant_name} mutant is accepted")
         source_path.write_text(canonical, encoding="utf-8")
-    print("Radeon fbdev allocation compatibility calibration: PASS (3 mutants)")
+    print("Radeon fbdev allocation compatibility calibration: PASS (5 mutants)")
 
 
 def main() -> int:
