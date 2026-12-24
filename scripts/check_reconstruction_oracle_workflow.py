@@ -48,16 +48,17 @@ def check_materialization_job(workflow: str, job_name: str) -> None:
         "repository: Oichkatzelesfrettschen/radeon-custom",
         f"ref: {PINNED_PACKAGING_REF}",
         "path: packaging",
-        "ssh-key: ${{ secrets.RADEON_CUSTOM_READ_DEPLOY_KEY }}",
         "Materialize hash-verified migration input",
         "control/scripts/materialize_migration_input.py",
         f"--output {ORACLE_ROOT}",
-        "Discard private-repository checkout\n        if: always()",
+        "Discard packaging checkout\n        if: always()",
         'packaging_path="$GITHUB_WORKSPACE/packaging"',
         'rm -rf -- "$packaging_path"',
         f"--oracle-root {ORACLE_ROOT}",
     ):
         require_once(block, token, context)
+    if "secrets." in block:
+        raise WorkflowError(f"{context}: reads a stored credential for a public input")
     require_order(
         block,
         "Check out pinned packaging input",
@@ -67,12 +68,12 @@ def check_materialization_job(workflow: str, job_name: str) -> None:
     require_order(
         block,
         "Materialize hash-verified migration input",
-        "Discard private-repository checkout",
+        "Discard packaging checkout",
         context,
     )
     require_order(
         block,
-        "Discard private-repository checkout",
+        "Discard packaging checkout",
         f"--oracle-root {ORACLE_ROOT}",
         context,
     )
@@ -119,6 +120,11 @@ def self_test(workflow: str) -> int:
             workflow.replace(
                 "Upload immutable commit logs",
                 "Upload sanitized migration input",
+                1,
+            ),
+            workflow.replace(
+                "path: packaging",
+                "path: packaging\n          ssh-key: ${{ secrets.PACKAGING_READ_KEY }}",
                 1,
             ),
         )
