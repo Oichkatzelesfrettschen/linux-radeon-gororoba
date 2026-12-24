@@ -1711,6 +1711,19 @@ static unsigned int radeon_vga_set_decode(struct pci_dev *pdev, bool state)
 	return resources;
 }
 
+#ifndef RADEON_VGA_DECODE_DATA_ARG_PRESENT
+#error "Radeon VGA decode callback form was not resolved by Kbuild"
+#elif RADEON_VGA_DECODE_DATA_ARG_PRESENT
+/* The VGA arbiter hands back the pointer given to vga_client_register. The
+ * PCI device is that pointer, so radeon_vga_set_decode keeps its check for a
+ * device whose driver data is absent.
+ */
+static unsigned int radeon_vga_set_decode_data(void *data, bool state)
+{
+	return radeon_vga_set_decode(data, state);
+}
+#endif
+
 /**
  * radeon_gart_size_auto - Determine a sensible default GART size
  *                         according to ASIC family.
@@ -2115,7 +2128,12 @@ int radeon_device_init(struct radeon_device *rdev,
 	/* if we have > 1 VGA cards, then disable the radeon VGA resources */
 	/* this will fail for cards that aren't VGA class devices, just
 	 * ignore it */
+#if RADEON_VGA_DECODE_DATA_ARG_PRESENT
+	r = vga_client_register(rdev->pdev, radeon_vga_set_decode_data,
+				rdev->pdev);
+#else
 	r = vga_client_register(rdev->pdev, radeon_vga_set_decode);
+#endif
 	if (r)
 		dev_warn(rdev->dev,
 			 "VGA arbiter client registration failed: %d\n", r);
