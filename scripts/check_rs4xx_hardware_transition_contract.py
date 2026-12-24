@@ -25,7 +25,7 @@ PCI_AUTHORITY = Path("policy/pci-runtime-resume-rollback-authority.toml")
 UPSTREAM_BASE = Path("UPSTREAM_BASE.toml")
 RADEON = Path("drivers/gpu/drm/radeon")
 EXPECTED_PCI_AUTHORITY_SHA256 = (
-    "9bd33ab7ddc24a5c6ef2d94d60cf451b6f537519d28efd5206ee04d74862bb5b"
+    "0088a2d3291ae12c9b323a81049abb75f4f9520c7df8c218383cb927436f5299"
 )
 POLICY_COLUMNS = (
     "mechanism",

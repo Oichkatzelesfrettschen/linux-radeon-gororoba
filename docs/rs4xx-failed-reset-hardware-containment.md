@@ -265,9 +265,10 @@ state, restores the ATPX-derived D3cold or D3hot state, and publishes
 `DRM_SWITCH_POWER_DYNAMIC_OFF` for a valid retry. Both failure branches return
 their original error. `policy/pci-runtime-resume-rollback-authority.toml` pins
 the Linux 6.18 and 7.4 PCI and runtime-PM sources that define this ownership
-split. Linux 6.18 latches a resume error other than `-EAGAIN` or `-EBUSY` in
+split. Both kernels turn a callback's `-EACCES` into `-EAGAIN` and never latch
+`-EAGAIN` or `-EBUSY`. Linux 6.18 latches every other resume error in
 `power.runtime_error` and refuses a later runtime resume with `-EINVAL`, and
-Linux 7.4 latches suspend errors alone and permits the retry.
+Linux 7.4 latches the other suspend errors alone and permits the retry.
 
 ## Unload and ownership retention
 
