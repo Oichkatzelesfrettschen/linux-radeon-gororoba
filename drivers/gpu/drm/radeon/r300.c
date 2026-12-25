@@ -886,7 +886,14 @@ static int r300_packet0_check(struct radeon_cs_parser *p,
 		break;
 	/* Tracked registers */
 	case 0x2084:
-		/* VAP_VF_CNTL */
+		/* VAP_VF_CNTL.  A write with a primitive type starts a draw, and
+		 * only the draw packets run the checks.
+		 */
+		if (idx_value & 0xF) {
+			dev_warn_once(p->dev, "Draw outside of a draw packet (0x%08X)\n",
+				      idx_value);
+			return -EINVAL;
+		}
 		track->vap_vf_cntl = idx_value;
 		break;
 	case 0x20B4:

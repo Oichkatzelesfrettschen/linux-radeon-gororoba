@@ -1105,6 +1105,13 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 		t->zb_dirty = 1;
 		break;
 	case R300_VAP_VF_CNTL:
+		/* A write with a primitive type starts a draw, and only the
+		 * draw packets run the checks.
+		 */
+		if (v & 0xF) {
+			reject("draw outside of a draw packet (0x%08X)", v);
+			return -EINVAL;
+		}
 		t->vap_vf_cntl = v;
 		break;
 	default:
