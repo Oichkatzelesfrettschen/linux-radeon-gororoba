@@ -397,9 +397,16 @@ static void radeon_fbdev_fb_destroy(struct fb_info *info)
 	kfree(fb);
 	radeon_fbdev_destroy_pinned_object(gobj);
 
+#ifndef RADEON_DRM_CLIENT_FREE_PRESENT
+#error "Radeon framebuffer client ownership was not resolved by Kbuild"
+#elif RADEON_DRM_CLIENT_FREE_PRESENT
+	/* The client core unprepares and frees fb_helper. */
+	drm_client_release(&fb_helper->client);
+#else
 	drm_client_release(&fb_helper->client);
 	drm_fb_helper_unprepare(fb_helper);
 	kfree(fb_helper);
+#endif
 }
 
 static const struct fb_ops radeon_fbdev_fb_ops = {
