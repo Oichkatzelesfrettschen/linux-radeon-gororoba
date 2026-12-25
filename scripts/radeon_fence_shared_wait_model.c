@@ -4,7 +4,8 @@
  *
  * The runner extracts the functions named below into fence_wait_source.inc.
  * This file supplies a single-threaded model of the kernel interfaces that
- * they call. schedule_timeout() stands for the other tasks: each call takes
+ * they call. It leaves out that a repeated reservation wait may test the fence
+ * and signal it. schedule_timeout() stands for the other tasks: each call takes
  * the next scripted event, and a wait without a further event sleeps forever.
  */
 #include <setjmp.h>
@@ -232,7 +233,7 @@ static signed long schedule_timeout(signed long t);
 #include "fence_wait_source.inc"
 
 /* Scripted events. */
-enum event { END, OTHER_WAITS, SIGNAL, TIMEOUT, GPU_DONE, PARK };
+enum event { END, OTHER_WAITS, SIGNAL, TIMEOUT, NEEDS_RESET, GPU_DONE, PARK };
 static const enum event *script;
 static struct radeon_device dev;
 static struct radeon_fence fence;
@@ -257,6 +258,10 @@ static signed long schedule_timeout(signed long t)
 		case TIMEOUT:
 			script++;
 			return 0;
+		case NEEDS_RESET:
+			script++;
+			dev.needs_reset = true;
+			return t - 1;
 		case GPU_DONE:
 			script++;
 			dev.hw_seq = fence.seq;
@@ -327,6 +332,7 @@ int main(void)
 	static const enum event interrupted[] = { OTHER_WAITS, SIGNAL, GPU_DONE, END };
 	static const enum event timed_out[] = { OTHER_WAITS, TIMEOUT, GPU_DONE, END };
 	static const enum event parked[] = { OTHER_WAITS, SIGNAL, PARK, END };
+	static const enum event reset_due[] = { OTHER_WAITS, NEEDS_RESET, GPU_DONE, END };
 	static const enum event alone[] = { GPU_DONE, END };
 	static const enum event left[] = { SIGNAL, GPU_DONE, END };
 	static const enum event both[] = { OTHER_WAITS, GPU_DONE, END };
@@ -346,6 +352,13 @@ int main(void)
 	run_rest();
 	check("an expired wait keeps the wake-up of the other waiter",
 	      r == 0 && task_b.woken == 1, "the other waiter sleeps forever");
+
+	reset(reset_due);
+	r = radeon_fence_default_wait(&fence.base, true, 100);
+	run_rest();
+	check("a wait that ends for a due reset keeps the wake-up of the other waiter",
+	      r == -EDEADLK && task_b.woken == 1 && balanced(),
+	      "the other waiter sleeps forever or a reference remains");
 
 	reset(parked);
 	r = radeon_fence_default_wait(&fence.base, true, 100);

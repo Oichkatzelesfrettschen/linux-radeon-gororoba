@@ -83,9 +83,9 @@ if [ "$selftest" -eq 1 ]; then
 		echo 'FAIL: the model accepts the removal on every exit' >&2
 		exit 1
 	fi
-	[ "$(grep -c '^FAIL' "$work/mutant.log")" -eq 4 ] || {
+	[ "$(grep -c '^FAIL' "$work/mutant.log")" -eq 5 ] || {
 		cat "$work/mutant.log" >&2
-		echo 'FAIL: the mutant fails another number of cases than 4' >&2
+		echo 'FAIL: the mutant fails another number of cases than 5' >&2
 		exit 1
 	}
 	[ "$(grep -c '^PASS: control' "$work/mutant.log")" -eq 3 ] || {
@@ -93,5 +93,5 @@ if [ "$selftest" -eq 1 ]; then
 		echo 'FAIL: a control case depends on the mutated line' >&2
 		exit 1
 	}
-	echo 'selftest: the removal on every exit fails its four cases and no control'
+	echo 'selftest: the removal on every exit fails its five cases and no control'
 fi

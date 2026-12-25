@@ -428,6 +428,8 @@ jobs:
         run: python3 scripts/check_radeon_cs_reservation_fence_contract.py --selftest
       - name: Radeon CS reservation and fence contract
         run: python3 scripts/check_radeon_cs_reservation_fence_contract.py
+      - name: fence wait with two waiters
+        run: sh scripts/run_radeon_fence_shared_wait_controls.sh --selftest
       - name: legacy patch denominator calibration
         run: python3 scripts/check_legacy_patch_denominator.py --selftest
       - name: legacy patch denominator
