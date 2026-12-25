@@ -70,6 +70,7 @@
 
 #include <errno.h>
 #include <stdarg.h>
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -617,6 +618,7 @@ static int track_check(struct parser *p)
 	unsigned int num_cb = t->cb_dirty ? t->num_cb : 0;
 	unsigned int prim_walk, nverts, i;
 	unsigned long size;
+	uint64_t need;
 
 	/* A target with no channel written, no clear, and no blend read is
 	 * not a buffer the draw can overrun, so the bound check is skipped.
@@ -631,19 +633,19 @@ static int track_check(struct parser *p)
 			reject("no buffer for color buffer %u", i);
 			return -EINVAL;
 		}
-		size = (unsigned long)t->cb[i].pitch * t->cb[i].cpp * t->maxy *
+		need = (uint64_t)t->cb[i].pitch * t->cb[i].cpp * t->maxy *
 		       t->num_samples;
-		size += t->cb[i].offset;
-		if (size > p->bos[t->cb[i].bo].size) {
+		need += t->cb[i].offset;
+		if (need > p->bos[t->cb[i].bo].size) {
 			reject("buffer too small for color buffer %u "
-			       "(need %lu have %lu) pitch %u cpp %u offset %u "
-			       "maxy %u",
-			       i, size, p->bos[t->cb[i].bo].size,
+			       "(need %" PRIu64 " have %lu) pitch %u cpp %u "
+			       "offset %u maxy %u",
+			       i, need, p->bos[t->cb[i].bo].size,
 			       t->cb[i].pitch, t->cb[i].cpp, t->cb[i].offset,
 			       t->maxy);
 			return -EINVAL;
 		}
-		note("  color %u bound: need %lu have %lu\n", i, size,
+		note("  color %u bound: need %" PRIu64 " have %lu\n", i, need,
 		     p->bos[t->cb[i].bo].size);
 	}
 	t->cb_dirty = 0;
@@ -653,12 +655,12 @@ static int track_check(struct parser *p)
 			reject("no buffer for z buffer");
 			return -EINVAL;
 		}
-		size = (unsigned long)t->zb.pitch * t->zb.cpp * t->maxy *
+		need = (uint64_t)t->zb.pitch * t->zb.cpp * t->maxy *
 		       t->num_samples;
-		size += t->zb.offset;
-		if (size > p->bos[t->zb.bo].size) {
-			reject("buffer too small for z buffer (need %lu have "
-			       "%lu)", size, p->bos[t->zb.bo].size);
+		need += t->zb.offset;
+		if (need > p->bos[t->zb.bo].size) {
+			reject("buffer too small for z buffer (need %" PRIu64
+			       " have %lu)", need, p->bos[t->zb.bo].size);
 			return -EINVAL;
 		}
 	}
@@ -669,11 +671,11 @@ static int track_check(struct parser *p)
 			reject("no buffer for AA resolve buffer");
 			return -EINVAL;
 		}
-		size = (unsigned long)t->aa.pitch * t->cb[0].cpp * t->maxy;
-		size += t->aa.offset;
-		if (size > p->bos[t->aa.bo].size) {
+		need = (uint64_t)t->aa.pitch * t->cb[0].cpp * t->maxy;
+		need += t->aa.offset;
+		if (need > p->bos[t->aa.bo].size) {
 			reject("buffer too small for AA resolve buffer "
-			       "(need %lu have %lu)", size,
+			       "(need %" PRIu64 " have %lu)", need,
 			       p->bos[t->aa.bo].size);
 			return -EINVAL;
 		}
@@ -1140,12 +1142,12 @@ static int parse_packet0(struct parser *p, struct packet *pkt)
 	int r;
 
 	if (pkt->one_reg_wr) {
-		if ((reg >> 7) > n) {
+		if ((reg >> 7) >= n) {
 			reject("register 0x%04X past the safe bitmap", reg);
 			return -EINVAL;
 		}
 	} else {
-		if (((reg + (pkt->count << 2)) >> 7) > n) {
+		if (((reg + (pkt->count << 2)) >> 7) >= n) {
 			reject("register run 0x%04X+%u past the safe bitmap",
 			       reg, pkt->count);
 			return -EINVAL;
