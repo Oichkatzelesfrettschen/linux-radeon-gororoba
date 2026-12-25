@@ -110,6 +110,9 @@ error before the tree result has authority.
   queue, and leaves `last_seq` unchanged. Awakened terminal fence paths publish
   `-EIO` or `-ESHUTDOWN` before signaling and perform no MMIO. Queue wake
   callbacks release logical fence IRQ references.
+  All waiters of a fence share one queue entry. `radeon_fence_default_wait`
+  removes the entry only for a signaled fence, so an interrupted or expired
+  wait keeps the wake-up of the other waiters.
   Retained page-flip completion releases logical page-flip IRQ references.
   `radeon_irq_hardware_update_allowed` requires an installed IRQ path with
   neither reset nor parking active before either release path calls
