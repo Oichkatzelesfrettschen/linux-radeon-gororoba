@@ -35,6 +35,13 @@ radeon_pci_fw_sec_busnr_present := $(call radeon_header_declares,linux/pci.h,fw_
 
 ccflags-y += -DRADEON_PCI_FW_SEC_BUSNR_PRESENT=$(radeon_pci_fw_sec_busnr_present)
 
+# The DRM client core frees the client memory through its own callback, so a
+# driver that frees it after drm_client_release would free it twice.
+radeon_drm_client_free_declaration := void (*free)(struct drm_client_dev *client)
+radeon_drm_client_free_present := $(call radeon_header_declares,drm/drm_client.h,$(radeon_drm_client_free_declaration))
+
+ccflags-y += -DRADEON_DRM_CLIENT_FREE_PRESENT=$(radeon_drm_client_free_present)
+
 ifdef RADEON_HEADER_COMPAT_QUERY
 .PHONY: radeon-header-compat-query
 radeon-header-compat-query:
