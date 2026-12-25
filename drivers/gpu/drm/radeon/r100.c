@@ -2774,6 +2774,13 @@ void r100_cs_track_clear(struct radeon_device *rdev, struct r100_cs_track *track
 		track->separate_cube = false;
 		track->aaresolve = false;
 		track->aa.robj = NULL;
+		/* The registers behind these three keep the values of the
+		 * previous submission, so a stream that leaves one unwritten
+		 * can still reach a color buffer.
+		 */
+		track->color_channel_mask = 0xFFFFFFFF;
+		track->blend_read_enable = true;
+		track->zb_cb_clear = true;
 	}
 
 	for (i = 0; i < track->num_cb; i++) {

@@ -779,6 +779,9 @@ struct initial_field {
 static const struct initial_field r300_arm_fields[] = {
 	{ "num_cb", "num_cb" },
 	{ "maxy", "maxy" },
+	{ "color_channel_mask", "color channel mask" },
+	{ "blend_read_enable", "blend read" },
+	{ "zb_cb_clear", "color clear" },
 };
 
 static const struct initial_field tail_fields[] = {
@@ -1134,7 +1137,8 @@ static void row(unsigned int reg, const char *name)
  * check armed, a color buffer smaller than pitch * cpp * maxy is refused;
  * with the term clear, the check is skipped and the same stream passes.
  * Depth is disabled and the draw is an immediate one so the color term is
- * the only thing the check turns on.
+ * the only thing the check turns on.  A parse starts with every color access
+ * on, so the stream turns the three of them off first.
  */
 static void build_zb_cb_clear_stream(struct stream *s, unsigned int reg)
 {
@@ -1142,6 +1146,9 @@ static void build_zb_cb_clear_stream(struct stream *s, unsigned int reg)
 	stream_pkt0(s, 0x4F00, 0);		/* ZB_CNTL: depth off */
 	stream_pkt0(s, 0x4E00, 0);		/* RB3D_CCTL: one color buffer */
 	stream_pkt0(s, 0x20B4, 1);		/* VAP_VTX_SIZE */
+	stream_pkt0(s, 0x4E0C, 0);		/* RB3D_COLOR_CHANNEL_MASK */
+	stream_pkt0(s, 0x4E04, 0);		/* RB3D_BLENDCNTL */
+	stream_pkt0(s, 0x4F1C, 0);		/* ZB_BW_CNTL */
 	stream_pkt0(s, reg, 1u << 5);		/* the fixture register */
 	stream_pkt0(s, 0x4E38, 0x00C00000 | 4);	/* COLORPITCH0: format 6 */
 	stream_pkt0(s, 0x4E28, 0);		/* COLOROFFSET0 */
