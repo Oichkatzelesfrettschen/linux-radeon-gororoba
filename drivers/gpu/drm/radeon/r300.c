@@ -963,6 +963,7 @@ static int r300_packet0_check(struct radeon_cs_parser *p,
 		}
 		track->cb_dirty = true;
 		track->zb_dirty = true;
+		track->aa_dirty = true;
 		break;
 	case 0x4E00:
 		/* RB3D_CCTL */
@@ -1038,6 +1039,7 @@ static int r300_packet0_check(struct radeon_cs_parser *p,
 			return -EINVAL;
 		}
 		track->cb_dirty = true;
+		track->aa_dirty = true;
 		break;
 	case 0x4F00:
 		/* ZB_CNTL */
@@ -1350,6 +1352,7 @@ static int r300_packet0_check(struct radeon_cs_parser *p,
 	case R300_RB3D_AARESOLVE_CTL:
 		track->aaresolve = idx_value & 0x1;
 		track->aa_dirty = true;
+		track->cb_dirty = true;
 		break;
 	case R300_GB_AA_CONFIG:
 		/* With AA_ENABLE set, the color and depth buffers hold every

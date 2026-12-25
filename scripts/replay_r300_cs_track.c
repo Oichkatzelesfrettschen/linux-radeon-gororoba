@@ -627,11 +627,12 @@ static int track_check(struct parser *p)
 
 	/* A target with no channel written, no clear, and no blend read is
 	 * not a buffer the draw can overrun, so the bound check is skipped.
-	 * This is the arm that lets a semantically blank stream through.
+	 * This is the arm that lets a semantically blank stream through.  A
+	 * resolve reads color buffer 0 whatever the draw writes.
 	 */
 	if (num_cb && !t->zb_cb_clear && !t->color_channel_mask &&
 	    !t->blend_read_enable)
-		num_cb = 0;
+		num_cb = t->aaresolve ? 1 : 0;
 
 	for (i = 0; i < num_cb; i++) {
 		if (!t->cb[i].bound) {
@@ -983,6 +984,7 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 			t->maxy -= 1440;
 		t->cb_dirty = 1;
 		t->zb_dirty = 1;
+		t->aa_dirty = 1;
 		note("  maxy %u from SC_SCISSOR1 0x%08x\n", t->maxy, v);
 		break;
 	case R300_RB3D_CCTL:
@@ -1028,6 +1030,7 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 			return -EINVAL;
 		}
 		t->cb_dirty = 1;
+		t->aa_dirty = 1;
 		break;
 	case R300_ZB_CNTL:
 		/* Stencil, test, and write each reach the depth BO. */
@@ -1088,6 +1091,7 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 	case R300_RB3D_AARESOLVE_CTL:
 		t->aaresolve = v & 0x1;
 		t->aa_dirty = 1;
+		t->cb_dirty = 1;
 		break;
 	case R300_GB_AA_CONFIG:
 		if (v & 0x1) {

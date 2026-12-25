@@ -2359,9 +2359,10 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 	unsigned nverts;
 	unsigned num_cb = track->cb_dirty ? track->num_cb : 0;
 
+	/* A resolve reads color buffer 0 even with color writes off. */
 	if (num_cb && !track->zb_cb_clear && !track->color_channel_mask &&
 	    !track->blend_read_enable)
-		num_cb = 0;
+		num_cb = track->aaresolve ? 1 : 0;
 
 	for (i = 0; i < num_cb; i++) {
 		if (track->cb[i].robj == NULL) {
@@ -2410,11 +2411,11 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 			return -EINVAL;
 		}
 		/* I believe the format comes from colorbuffer0. */
-		size = track->aa.pitch * track->cb[0].cpp * track->maxy;
-		size += track->aa.offset;
-		if (size > radeon_bo_size(track->aa.robj)) {
+		need = (u64)track->aa.pitch * track->cb[0].cpp * track->maxy;
+		need += track->aa.offset;
+		if (need > radeon_bo_size(track->aa.robj)) {
 			dev_warn_once(rdev->dev, "[drm] Buffer too small for AA resolve buffer %d "
-				      "(need %lu have %lu) !\n", i, size,
+				      "(need %llu have %lu) !\n", i, need,
 				      radeon_bo_size(track->aa.robj));
 			dev_warn_once(rdev->dev, "[drm] AA resolve buffer %d (%u %u %u %u)\n",
 				      i, track->aa.pitch, track->cb[0].cpp,
