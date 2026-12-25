@@ -354,7 +354,7 @@ static int next_reloc(struct parser *p, unsigned int *bo_out)
 /* r100_cs_track_clear for an r300-class chip.  The kernel starts every parse
  * from these values, not from zero, and each one is a bound a stream that
  * never writes the owning register still has to satisfy: four color buffers
- * at 8192 x 16 bytes over 4096 rows with every channel written, blend read and
+ * at 16384 x 16 bytes over 4096 rows with every channel written, blend read and
  * color clear on, depth enabled, eleven vertex arrays at 0x7F elements, and a
  * 0x00FFFFFF maximum index.  A model starting at zero
  * accepts every one of those streams.
@@ -377,12 +377,13 @@ static void track_clear(struct track *t)
 	t->zb_cb_clear = 1;
 	for (i = 0; i < R300_MAX_CB; i++) {
 		t->cb[i].bound = 0;
-		t->cb[i].pitch = 8192;
+		t->cb[i].pitch = 16384;
 		t->cb[i].cpp = 16;
 		t->cb[i].offset = 0;
 	}
 	t->z_enabled = 1;
-	t->zb.pitch = 8192;
+	t->zb.pitch = 16384;
+	t->aa.pitch = 16384;
 	t->zb.cpp = 4;
 	t->vtx_size = 0x7F;
 	t->immd_dwords = 0xFFFFFFFFUL;
@@ -626,11 +627,12 @@ static int track_check(struct parser *p)
 
 	/* A target with no channel written, no clear, and no blend read is
 	 * not a buffer the draw can overrun, so the bound check is skipped.
-	 * This is the arm that lets a semantically blank stream through.
+	 * This is the arm that lets a semantically blank stream through.  A
+	 * resolve reads color buffer 0 whatever the draw writes.
 	 */
 	if (num_cb && !t->zb_cb_clear && !t->color_channel_mask &&
 	    !t->blend_read_enable)
-		num_cb = 0;
+		num_cb = t->aaresolve ? 1 : 0;
 
 	for (i = 0; i < num_cb; i++) {
 		if (!t->cb[i].bound) {
@@ -982,6 +984,7 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 			t->maxy -= 1440;
 		t->cb_dirty = 1;
 		t->zb_dirty = 1;
+		t->aa_dirty = 1;
 		note("  maxy %u from SC_SCISSOR1 0x%08x\n", t->maxy, v);
 		break;
 	case R300_RB3D_CCTL:
@@ -1027,6 +1030,7 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 			return -EINVAL;
 		}
 		t->cb_dirty = 1;
+		t->aa_dirty = 1;
 		break;
 	case R300_ZB_CNTL:
 		/* Stencil, test, and write each reach the depth BO. */
@@ -1087,6 +1091,7 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 	case R300_RB3D_AARESOLVE_CTL:
 		t->aaresolve = v & 0x1;
 		t->aa_dirty = 1;
+		t->cb_dirty = 1;
 		break;
 	case R300_GB_AA_CONFIG:
 		if (v & 0x1) {
@@ -1100,6 +1105,13 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 		t->zb_dirty = 1;
 		break;
 	case R300_VAP_VF_CNTL:
+		/* A write with a primitive type starts a draw, and only the
+		 * draw packets run the checks.
+		 */
+		if (v & 0xF) {
+			reject("draw outside of a draw packet (0x%08X)", v);
+			return -EINVAL;
+		}
 		t->vap_vf_cntl = v;
 		break;
 	default:

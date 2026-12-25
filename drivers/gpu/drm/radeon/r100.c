@@ -2206,12 +2206,11 @@ static void r100_cs_track_texture_print(struct r100_cs_track_texture *t)
 	DRM_DEBUG("compress format            %d\n", t->compress_format);
 }
 
-static int r100_track_compress_size(int compress_format, int w, int h)
+static u64 r100_track_compress_size(int compress_format, unsigned w, unsigned h)
 {
-	int block_width, block_height, block_bytes;
-	int wblocks, hblocks;
-	int min_wblocks;
-	int sz;
+	unsigned block_width, block_height, block_bytes;
+	unsigned wblocks, hblocks;
+	unsigned min_wblocks;
 
 	block_width = 4;
 	block_height = 4;
@@ -2232,8 +2231,7 @@ static int r100_track_compress_size(int compress_format, int w, int h)
 	wblocks = (w + block_width - 1) / block_width;
 	if (wblocks < min_wblocks)
 		wblocks = min_wblocks;
-	sz = wblocks * hblocks * block_bytes;
-	return sz;
+	return (u64)wblocks * hblocks * block_bytes;
 }
 
 static int r100_cs_track_cube(struct radeon_device *rdev,
@@ -2241,7 +2239,7 @@ static int r100_cs_track_cube(struct radeon_device *rdev,
 {
 	unsigned face, w, h;
 	struct radeon_bo *cube_robj;
-	unsigned long size;
+	u64 size;
 	unsigned compress_format = track->textures[idx].compress_format;
 
 	for (face = 0; face < 5; face++) {
@@ -2252,14 +2250,14 @@ static int r100_cs_track_cube(struct radeon_device *rdev,
 		if (compress_format) {
 			size = r100_track_compress_size(compress_format, w, h);
 		} else
-			size = w * h;
+			size = (u64)w * h;
 		size *= track->textures[idx].cpp;
 
 		size += track->textures[idx].cube_info[face].offset;
 
 		if (size > radeon_bo_size(cube_robj)) {
 			dev_warn_once(rdev->dev,
-				      "Cube texture offset greater than object size %lu %lu\n",
+				      "Cube texture offset greater than object size %llu %lu\n",
 				      size, radeon_bo_size(cube_robj));
 			r100_cs_track_texture_print(&track->textures[idx]);
 			return -1;
@@ -2272,7 +2270,7 @@ static int r100_cs_track_texture_check(struct radeon_device *rdev,
 				       struct r100_cs_track *track)
 {
 	struct radeon_bo *robj;
-	unsigned long size;
+	u64 size;
 	unsigned u, i, w, h, d;
 	int ret;
 
@@ -2319,7 +2317,8 @@ static int r100_cs_track_texture_check(struct radeon_device *rdev,
 				size += r100_track_compress_size(track->textures[u].compress_format, w, h) * d;
 				/* compressed textures are block based */
 			} else
-				size += w * h * d;
+				/* 2048 x 2048 x 1024 texels pass 32 bits. */
+				size += (u64)w * h * d;
 		}
 		size *= track->textures[u].cpp;
 
@@ -2341,7 +2340,7 @@ static int r100_cs_track_texture_check(struct radeon_device *rdev,
 			return -EINVAL;
 		}
 		if (size > radeon_bo_size(robj)) {
-			dev_warn_once(rdev->dev, "Texture of unit %u needs %lu bytes but is "
+			dev_warn_once(rdev->dev, "Texture of unit %u needs %llu bytes but is "
 				      "%lu\n", u, size, radeon_bo_size(robj));
 			r100_cs_track_texture_print(&track->textures[u]);
 			return -EINVAL;
@@ -2359,9 +2358,10 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 	unsigned nverts;
 	unsigned num_cb = track->cb_dirty ? track->num_cb : 0;
 
+	/* A resolve reads color buffer 0 even with color writes off. */
 	if (num_cb && !track->zb_cb_clear && !track->color_channel_mask &&
 	    !track->blend_read_enable)
-		num_cb = 0;
+		num_cb = track->aaresolve ? 1 : 0;
 
 	for (i = 0; i < num_cb; i++) {
 		if (track->cb[i].robj == NULL) {
@@ -2410,11 +2410,11 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 			return -EINVAL;
 		}
 		/* I believe the format comes from colorbuffer0. */
-		size = track->aa.pitch * track->cb[0].cpp * track->maxy;
-		size += track->aa.offset;
-		if (size > radeon_bo_size(track->aa.robj)) {
+		need = (u64)track->aa.pitch * track->cb[0].cpp * track->maxy;
+		need += track->aa.offset;
+		if (need > radeon_bo_size(track->aa.robj)) {
 			dev_warn_once(rdev->dev, "[drm] Buffer too small for AA resolve buffer %d "
-				      "(need %lu have %lu) !\n", i, size,
+				      "(need %llu have %lu) !\n", i, need,
 				      radeon_bo_size(track->aa.robj));
 			dev_warn_once(rdev->dev, "[drm] AA resolve buffer %d (%u %u %u %u)\n",
 				      i, track->aa.pitch, track->cb[0].cpp,
@@ -2774,6 +2774,7 @@ void r100_cs_track_clear(struct radeon_device *rdev, struct r100_cs_track *track
 		track->separate_cube = false;
 		track->aaresolve = false;
 		track->aa.robj = NULL;
+		track->aa.pitch = 16384;
 		/* The registers behind these three keep the values of the
 		 * previous submission, so a stream that leaves one unwritten
 		 * can still reach a color buffer.
@@ -2785,14 +2786,17 @@ void r100_cs_track_clear(struct radeon_device *rdev, struct r100_cs_track *track
 
 	for (i = 0; i < track->num_cb; i++) {
 		track->cb[i].robj = NULL;
-		track->cb[i].pitch = 8192;
+		/* The pitch registers keep the value of the previous
+		 * submission, which can be up to 16382.
+		 */
+		track->cb[i].pitch = 16384;
 		track->cb[i].cpp = 16;
 		track->cb[i].offset = 0;
 	}
 	track->z_enabled = true;
 	track->z_write_enabled = false;
 	track->zb.robj = NULL;
-	track->zb.pitch = 8192;
+	track->zb.pitch = 16384;
 	track->zb.cpp = 4;
 	track->zb.offset = 0;
 	track->vtx_size = 0x7F;
