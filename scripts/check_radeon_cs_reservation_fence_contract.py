@@ -1073,6 +1073,7 @@ def check_failed_reset_fence_publication(root: Path) -> None:
             "__set_current_state(TASK_RUNNING)",
             "dma_fence_remove_callback",
             "spin_lock_irqsave(&rdev->fence_queue.lock, flags)",
+            "release_ref = radeon_test_signaled(fence) &&",
             "radeon_fence_remove_irq_wait_locked(fence)",
             "spin_unlock_irqrestore(&rdev->fence_queue.lock, flags)",
             "if (release_ref)",
@@ -2231,7 +2232,8 @@ SOURCE_MUTATIONS = {
         "drivers/gpu/drm/radeon/radeon_fence.c",
         (
             "\tspin_lock_irqsave(&rdev->fence_queue.lock, flags);\n"
-            "\trelease_ref = radeon_fence_remove_irq_wait_locked(fence);\n"
+            "\trelease_ref = radeon_test_signaled(fence) &&\n"
+            "\t\t      radeon_fence_remove_irq_wait_locked(fence);\n"
             "\tspin_unlock_irqrestore(&rdev->fence_queue.lock, flags);\n"
             "\tif (release_ref)\n"
             "\t\tdma_fence_put(f);"
@@ -2243,6 +2245,14 @@ SOURCE_MUTATIONS = {
             "\tif (release_ref)\n"
             "\t\tdma_fence_put(f);"
         ),
+    ),
+    "generic DMA fence wait removes the shared wake entry before the signal": (
+        "drivers/gpu/drm/radeon/radeon_fence.c",
+        (
+            "\trelease_ref = radeon_test_signaled(fence) &&\n"
+            "\t\t      radeon_fence_remove_irq_wait_locked(fence);\n"
+        ),
+        "\trelease_ref = radeon_fence_remove_irq_wait_locked(fence);\n",
     ),
     "fence IRQ put drops hardware refusal gate": (
         "drivers/gpu/drm/radeon/radeon_irq_kms.c",
