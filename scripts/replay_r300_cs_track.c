@@ -70,6 +70,7 @@
 
 #include <errno.h>
 #include <stdarg.h>
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,6 +112,7 @@
 #define R300_RB3D_AARESOLVE_OFFSET	0x4E80
 #define R300_RB3D_AARESOLVE_PITCH	0x4E84
 #define R300_RB3D_AARESOLVE_CTL		0x4E88
+#define R300_GB_AA_CONFIG		0x4020
 #define RADEON_DST_PITCH_OFFSET		0x142C
 #define RADEON_SRC_PITCH_OFFSET		0x1428
 #define RADEON_SRC_Y_X			0x1434
@@ -229,6 +231,7 @@ struct track {
 	int zb_cb_clear;
 	int blend_read_enable;
 	int aaresolve;
+	unsigned int num_samples;
 	int cb_dirty, zb_dirty, tex_dirty, aa_dirty;
 	struct cb cb[R300_MAX_CB];
 	struct cb zb;
@@ -367,6 +370,7 @@ static void track_clear(struct track *t)
 	t->num_cb = 4;
 	t->maxy = 4096;
 	t->aaresolve = 0;
+	t->num_samples = 1;
 	for (i = 0; i < R300_MAX_CB; i++) {
 		t->cb[i].bound = 0;
 		t->cb[i].pitch = 8192;
@@ -614,6 +618,7 @@ static int track_check(struct parser *p)
 	unsigned int num_cb = t->cb_dirty ? t->num_cb : 0;
 	unsigned int prim_walk, nverts, i;
 	unsigned long size;
+	uint64_t need;
 
 	/* A target with no channel written, no clear, and no blend read is
 	 * not a buffer the draw can overrun, so the bound check is skipped.
@@ -628,18 +633,19 @@ static int track_check(struct parser *p)
 			reject("no buffer for color buffer %u", i);
 			return -EINVAL;
 		}
-		size = (unsigned long)t->cb[i].pitch * t->cb[i].cpp * t->maxy;
-		size += t->cb[i].offset;
-		if (size > p->bos[t->cb[i].bo].size) {
+		need = (uint64_t)t->cb[i].pitch * t->cb[i].cpp * t->maxy *
+		       t->num_samples;
+		need += t->cb[i].offset;
+		if (need > p->bos[t->cb[i].bo].size) {
 			reject("buffer too small for color buffer %u "
-			       "(need %lu have %lu) pitch %u cpp %u offset %u "
-			       "maxy %u",
-			       i, size, p->bos[t->cb[i].bo].size,
+			       "(need %" PRIu64 " have %lu) pitch %u cpp %u "
+			       "offset %u maxy %u",
+			       i, need, p->bos[t->cb[i].bo].size,
 			       t->cb[i].pitch, t->cb[i].cpp, t->cb[i].offset,
 			       t->maxy);
 			return -EINVAL;
 		}
-		note("  color %u bound: need %lu have %lu\n", i, size,
+		note("  color %u bound: need %" PRIu64 " have %lu\n", i, need,
 		     p->bos[t->cb[i].bo].size);
 	}
 	t->cb_dirty = 0;
@@ -649,11 +655,12 @@ static int track_check(struct parser *p)
 			reject("no buffer for z buffer");
 			return -EINVAL;
 		}
-		size = (unsigned long)t->zb.pitch * t->zb.cpp * t->maxy;
-		size += t->zb.offset;
-		if (size > p->bos[t->zb.bo].size) {
-			reject("buffer too small for z buffer (need %lu have "
-			       "%lu)", size, p->bos[t->zb.bo].size);
+		need = (uint64_t)t->zb.pitch * t->zb.cpp * t->maxy *
+		       t->num_samples;
+		need += t->zb.offset;
+		if (need > p->bos[t->zb.bo].size) {
+			reject("buffer too small for z buffer (need %" PRIu64
+			       " have %lu)", need, p->bos[t->zb.bo].size);
 			return -EINVAL;
 		}
 	}
@@ -664,11 +671,11 @@ static int track_check(struct parser *p)
 			reject("no buffer for AA resolve buffer");
 			return -EINVAL;
 		}
-		size = (unsigned long)t->aa.pitch * t->cb[0].cpp * t->maxy;
-		size += t->aa.offset;
-		if (size > p->bos[t->aa.bo].size) {
+		need = (uint64_t)t->aa.pitch * t->cb[0].cpp * t->maxy;
+		need += t->aa.offset;
+		if (need > p->bos[t->aa.bo].size) {
 			reject("buffer too small for AA resolve buffer "
-			       "(need %lu have %lu)", size,
+			       "(need %" PRIu64 " have %lu)", need,
 			       p->bos[t->aa.bo].size);
 			return -EINVAL;
 		}
@@ -1077,6 +1084,17 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 		t->aaresolve = v & 0x1;
 		t->aa_dirty = 1;
 		break;
+	case R300_GB_AA_CONFIG:
+		if (v & 0x1) {
+			static const unsigned int samples[4] = { 2, 3, 4, 6 };
+
+			t->num_samples = samples[(v >> 1) & 0x3];
+		} else {
+			t->num_samples = 1;
+		}
+		t->cb_dirty = 1;
+		t->zb_dirty = 1;
+		break;
 	case R300_VAP_VF_CNTL:
 		t->vap_vf_cntl = v;
 		break;
@@ -1124,12 +1142,12 @@ static int parse_packet0(struct parser *p, struct packet *pkt)
 	int r;
 
 	if (pkt->one_reg_wr) {
-		if ((reg >> 7) > n) {
+		if ((reg >> 7) >= n) {
 			reject("register 0x%04X past the safe bitmap", reg);
 			return -EINVAL;
 		}
 	} else {
-		if (((reg + (pkt->count << 2)) >> 7) > n) {
+		if (((reg + (pkt->count << 2)) >> 7) >= n) {
 			reject("register run 0x%04X+%u past the safe bitmap",
 			       reg, pkt->count);
 			return -EINVAL;
