@@ -580,6 +580,7 @@ struct verdict {
 	int accepted;
 	unsigned int relocs;
 	int tool_error;
+	int past_bitmap;	/* refused by the bitmap range test */
 };
 
 static const char *g_replay;
@@ -638,6 +639,8 @@ static int run_replay(const struct stream *s, struct verdict *v)
 	while (fgets(line, sizeof(line), f))
 		if (strstr(line, "reloc -> entry"))
 			v->relocs++;
+		else if (strstr(line, "past the safe bitmap"))
+			v->past_bitmap = 1;
 	fclose(f);
 	if (waitpid(pid, &status, 0) < 0)
 		return -1;
@@ -781,6 +784,11 @@ static const struct initial_field r300_arm_fields[] = {
 	{ "maxy", "maxy" },
 };
 
+/* Written ahead of the family test, so one value serves every chip. */
+static const struct initial_field head_fields[] = {
+	{ "num_samples", "sample count" },
+};
+
 static const struct initial_field tail_fields[] = {
 	{ "cb[i].pitch", "color pitch" },
 	{ "cb[i].cpp", "color cpp" },
@@ -871,6 +879,20 @@ static void check_initial_state(const char *tree)
 			"region-split calibration: whole function reads maxy "
 			"%lu, the R300 arm reads %lu", kv, rv);
 
+	for (i = 0; i < sizeof(head_fields) / sizeof(head_fields[0]); i++) {
+		const char *f = head_fields[i].field;
+
+		if (read_field(r100, kstart, kelse_start, "track", f, &kv) ||
+		    read_field(replay, rstart, rend, "t", f, &rv)) {
+			control(0, AUTH_KERNEL_SOURCE_DERIVED,
+				"initial %s readable from both sources",
+				head_fields[i].human);
+			continue;
+		}
+		control(kv == rv, AUTH_KERNEL_SOURCE_DERIVED,
+			"initial %s: kernel %lu, replay %lu",
+			head_fields[i].human, kv, rv);
+	}
 	for (i = 0; i < sizeof(r300_arm_fields) / sizeof(r300_arm_fields[0]);
 	     i++) {
 		const char *f = r300_arm_fields[i].field;
@@ -965,11 +987,8 @@ static const struct value_override *override_find(unsigned int reg)
 static enum admission classify(unsigned int reg, const struct kcase **k)
 {
 	*k = NULL;
-	/* r100_cs_parse_packet0 refuses a register whose word index runs past
-	 * the bitmap, and the one word where its > comparison admits an index
-	 * equal to the entry count reads past the array in both the kernel and
-	 * the model, so this tool treats the whole tail as refused and never
-	 * walks into that window.
+	/* r100_cs_parse_packet0 refuses a register whose word index equals or
+	 * passes the entry count of the bitmap.
 	 */
 	if ((reg >> 7) >= safe_bm_entries)
 		return ADM_RANGE_REJECT;
@@ -1084,7 +1103,11 @@ static void row(unsigned int reg, const char *name)
 			reg, name);
 		return;
 	}
-	ok = (v.accepted == want_accept);
+	/* A register past the bitmap also ends in a refusal when its bit is read
+	 * from whatever follows the array, so the reason counts as well.
+	 */
+	ok = (v.accepted == want_accept) &&
+	     (v.past_bitmap == (adm == ADM_RANGE_REJECT));
 	if (want_accept)
 		ok = ok && (v.relocs == want_relocs);
 
@@ -1839,6 +1862,10 @@ int main(int argc, char **argv)
 	}
 	/* The two classes the named cases do not exercise. */
 	row(0x2100, "flagged-and-unnamed");
+	/* The first register past the bitmap.  An index equal to the entry
+	 * count is the one a > comparison would let through.
+	 */
+	row(safe_bm_entries << 7, "first word past the safe bitmap");
 	row(0x1434, "SRC_Y_X (safe list)");
 
 	printf("\nnegative fixtures (wrong register number vs correct):\n");

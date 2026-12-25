@@ -1351,6 +1351,20 @@ static int r300_packet0_check(struct radeon_cs_parser *p,
 		track->aaresolve = idx_value & 0x1;
 		track->aa_dirty = true;
 		break;
+	case R300_GB_AA_CONFIG:
+		/* With AA_ENABLE set, the color and depth buffers hold every
+		 * sample.  NUM_AA_SUBSAMPLES selects 2, 3, 4 or 6 of them.
+		 */
+		if (idx_value & 0x1) {
+			static const u8 samples[4] = { 2, 3, 4, 6 };
+
+			track->num_samples = samples[(idx_value >> 1) & 0x3];
+		} else {
+			track->num_samples = 1;
+		}
+		track->cb_dirty = true;
+		track->zb_dirty = true;
+		break;
 	case 0x4f30: /* ZB_MASK_OFFSET */
 	case 0x4f34: /* ZB_ZMASK_PITCH */
 	case 0x4f44: /* ZB_HIZ_OFFSET */

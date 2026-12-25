@@ -143,6 +143,7 @@ struct r100_cs_track {
 	bool				tex_dirty;
 	bool				aa_dirty;
 	bool				aaresolve;
+	unsigned			num_samples;
 };
 
 int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track);
