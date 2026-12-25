@@ -25,7 +25,7 @@ import check_rs4xx_gart_cache_policy as cache_policy
 POLICY = Path("policy/radeon-cs-reservation-fence-contract.tsv")
 SUBTREE = Path("drivers/gpu/drm/radeon")
 EXPECTED_POLICY_SHA256 = (
-    "6f5597a23c4b6332d9f7072f02d0b236933c5a2dfcfd7c029c6822cca2d0cc30"
+    "3a4376fe8da9e8a99f9738ef1cacedc275a81505858bfee350fc995d99b74f57"
 )
 CS_DIRECT_PREFIX_SHA256 = {
     "relocs": "bd4645062b4348cbecfb5a1353312a61f20f1e5909401bf2c9cac9717e652ead",
@@ -41,7 +41,7 @@ EXPECTED_TOKEN_PASTE_SHA256 = (
 )
 EXPECTED_RADEON_RING_LOCK_USES = 30
 EXPECTED_POLICY_ROW_SHA256 = {
-    "RS482_ASIC_COMMAND_CALLBACK_BINDING": "d0e5e963d5aabfe1527f79e142842983ac64f8073799cba819501e3e3f7b71ab",
+    "RS482_ASIC_COMMAND_CALLBACK_BINDING": "74487cc181966bc609a8d7bb22253502f3ec1116c4a68d564ebd4c6b0f618493",
     "CS_PARKED_EARLY_REFUSAL": "54c22fe4390532a7476fd666051efb5748ed929d2f5dcaab9ef5dfdd7ce2af22",
     "CS_RELOCATION_RECORD_GEOMETRY": "c66bd52a6c74eb54341a4743de7ad77afbfc4dedbfde07b6b40a561f25979f27",
     "CS_BO_RESERVATION_LOCKS": "bf5abee5a62cdad029f42d6967d562c2d4679698ebd2986cc03df67f26a33ec9",
@@ -356,7 +356,7 @@ def check_build_and_callbacks(root: Path) -> None:
     require(
         "r300 graphics command callback set differs",
         ring,
-        r"\.ib_execute\s*=\s*&r100_ring_ib_execute"
+        r"\.ib_execute\s*=\s*&r300_ring_ib_execute"
         r".*?\.emit_fence\s*=\s*&r300_fence_ring_emit"
         r".*?\.cs_parse\s*=\s*&r300_cs_parse",
     )

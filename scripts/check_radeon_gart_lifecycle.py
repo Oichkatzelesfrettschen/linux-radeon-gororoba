@@ -982,7 +982,7 @@ def check_build_and_callbacks(root: Path) -> None:
     require(
         "r300 graphics ring callback set differs",
         r300_ring,
-        r"\.ib_execute\s*=\s*&r100_ring_ib_execute"
+        r"\.ib_execute\s*=\s*&r300_ring_ib_execute"
         r".*?\.emit_fence\s*=\s*&r300_fence_ring_emit"
         r".*?\.cs_parse\s*=\s*&r300_cs_parse",
     )
