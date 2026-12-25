@@ -2354,6 +2354,7 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 {
 	unsigned i;
 	unsigned long size;
+	u64 need;
 	unsigned prim_walk;
 	unsigned nverts;
 	unsigned num_cb = track->cb_dirty ? track->num_cb : 0;
@@ -2368,12 +2369,12 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 			return -EINVAL;
 		}
 		/* Six samples at the largest pitch and height pass 32 bits. */
-		size = (unsigned long)track->cb[i].pitch * track->cb[i].cpp *
+		need = (u64)track->cb[i].pitch * track->cb[i].cpp *
 		       track->maxy * track->num_samples;
-		size += track->cb[i].offset;
-		if (size > radeon_bo_size(track->cb[i].robj)) {
+		need += track->cb[i].offset;
+		if (need > radeon_bo_size(track->cb[i].robj)) {
 			dev_warn_once(rdev->dev, "[drm] Buffer too small for color buffer %d "
-				      "(need %lu have %lu) !\n", i, size,
+				      "(need %llu have %lu) !\n", i, need,
 				      radeon_bo_size(track->cb[i].robj));
 			dev_warn_once(rdev->dev, "[drm] color buffer %d (%u %u %u %u)\n",
 				      i, track->cb[i].pitch, track->cb[i].cpp,
@@ -2388,12 +2389,12 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 			dev_warn_once(rdev->dev, "[drm] No buffer for z buffer !\n");
 			return -EINVAL;
 		}
-		size = (unsigned long)track->zb.pitch * track->zb.cpp *
+		need = (u64)track->zb.pitch * track->zb.cpp *
 		       track->maxy * track->num_samples;
-		size += track->zb.offset;
-		if (size > radeon_bo_size(track->zb.robj)) {
+		need += track->zb.offset;
+		if (need > radeon_bo_size(track->zb.robj)) {
 			dev_warn_once(rdev->dev, "[drm] Buffer too small for z buffer "
-				      "(need %lu have %lu) !\n", size,
+				      "(need %llu have %lu) !\n", need,
 				      radeon_bo_size(track->zb.robj));
 			dev_warn_once(rdev->dev, "[drm] zbuffer (%u %u %u %u)\n",
 				      track->zb.pitch, track->zb.cpp,
