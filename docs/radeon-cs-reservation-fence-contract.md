@@ -44,7 +44,7 @@ error before the tree result has authority.
 
 * ASIC and ring callback ownership uses
   `RS482_ASIC_COMMAND_CALLBACK_BINDING`. RS400 and RS480 select `rs400_asic`.
-  Its graphics ring reaches `r100_ring_ib_execute`, `r300_fence_ring_emit`,
+  Its graphics ring reaches `r300_ring_ib_execute`, `r300_fence_ring_emit`,
   and `r300_cs_parse`. This proves source binding, not live callback execution.
 * Parked admission uses `CS_PARKED_EARLY_REFUSAL`. `radeon_cs_ioctl` enters
   `radeon_device_lock_hardware`, which increments and revalidates the RS4xx

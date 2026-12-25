@@ -331,7 +331,7 @@ static struct radeon_asic r200_asic = {
 };
 
 static const struct radeon_asic_ring r300_gfx_ring = {
-	.ib_execute = &r100_ring_ib_execute,
+	.ib_execute = &r300_ring_ib_execute,
 	.emit_fence = &r300_fence_ring_emit,
 	.emit_semaphore = &r100_semaphore_ring_emit,
 	.cs_parse = &r300_cs_parse,
@@ -345,7 +345,7 @@ static const struct radeon_asic_ring r300_gfx_ring = {
 };
 
 static const struct radeon_asic_ring rv515_gfx_ring = {
-	.ib_execute = &r100_ring_ib_execute,
+	.ib_execute = &r300_ring_ib_execute,
 	.emit_fence = &r300_fence_ring_emit,
 	.emit_semaphore = &r100_semaphore_ring_emit,
 	.cs_parse = &r300_cs_parse,
