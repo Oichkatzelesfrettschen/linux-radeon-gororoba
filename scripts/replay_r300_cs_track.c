@@ -111,6 +111,7 @@
 #define R300_RB3D_AARESOLVE_OFFSET	0x4E80
 #define R300_RB3D_AARESOLVE_PITCH	0x4E84
 #define R300_RB3D_AARESOLVE_CTL		0x4E88
+#define R300_GB_AA_CONFIG		0x4020
 #define RADEON_DST_PITCH_OFFSET		0x142C
 #define RADEON_SRC_PITCH_OFFSET		0x1428
 #define RADEON_SRC_Y_X			0x1434
@@ -229,6 +230,7 @@ struct track {
 	int zb_cb_clear;
 	int blend_read_enable;
 	int aaresolve;
+	unsigned int num_samples;
 	int cb_dirty, zb_dirty, tex_dirty, aa_dirty;
 	struct cb cb[R300_MAX_CB];
 	struct cb zb;
@@ -367,6 +369,7 @@ static void track_clear(struct track *t)
 	t->num_cb = 4;
 	t->maxy = 4096;
 	t->aaresolve = 0;
+	t->num_samples = 1;
 	for (i = 0; i < R300_MAX_CB; i++) {
 		t->cb[i].bound = 0;
 		t->cb[i].pitch = 8192;
@@ -628,7 +631,8 @@ static int track_check(struct parser *p)
 			reject("no buffer for color buffer %u", i);
 			return -EINVAL;
 		}
-		size = (unsigned long)t->cb[i].pitch * t->cb[i].cpp * t->maxy;
+		size = (unsigned long)t->cb[i].pitch * t->cb[i].cpp * t->maxy *
+		       t->num_samples;
 		size += t->cb[i].offset;
 		if (size > p->bos[t->cb[i].bo].size) {
 			reject("buffer too small for color buffer %u "
@@ -649,7 +653,8 @@ static int track_check(struct parser *p)
 			reject("no buffer for z buffer");
 			return -EINVAL;
 		}
-		size = (unsigned long)t->zb.pitch * t->zb.cpp * t->maxy;
+		size = (unsigned long)t->zb.pitch * t->zb.cpp * t->maxy *
+		       t->num_samples;
 		size += t->zb.offset;
 		if (size > p->bos[t->zb.bo].size) {
 			reject("buffer too small for z buffer (need %lu have "
@@ -1076,6 +1081,17 @@ static int packet0_check(struct parser *p, unsigned int idx, unsigned int reg)
 	case R300_RB3D_AARESOLVE_CTL:
 		t->aaresolve = v & 0x1;
 		t->aa_dirty = 1;
+		break;
+	case R300_GB_AA_CONFIG:
+		if (v & 0x1) {
+			static const unsigned int samples[4] = { 2, 3, 4, 6 };
+
+			t->num_samples = samples[(v >> 1) & 0x3];
+		} else {
+			t->num_samples = 1;
+		}
+		t->cb_dirty = 1;
+		t->zb_dirty = 1;
 		break;
 	case R300_VAP_VF_CNTL:
 		t->vap_vf_cntl = v;

@@ -2367,7 +2367,9 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 			dev_warn_once(rdev->dev, "[drm] No buffer for color buffer %d !\n", i);
 			return -EINVAL;
 		}
-		size = track->cb[i].pitch * track->cb[i].cpp * track->maxy;
+		/* Six samples at the largest pitch and height pass 32 bits. */
+		size = (unsigned long)track->cb[i].pitch * track->cb[i].cpp *
+		       track->maxy * track->num_samples;
 		size += track->cb[i].offset;
 		if (size > radeon_bo_size(track->cb[i].robj)) {
 			dev_warn_once(rdev->dev, "[drm] Buffer too small for color buffer %d "
@@ -2386,7 +2388,8 @@ int r100_cs_track_check(struct radeon_device *rdev, struct r100_cs_track *track)
 			dev_warn_once(rdev->dev, "[drm] No buffer for z buffer !\n");
 			return -EINVAL;
 		}
-		size = track->zb.pitch * track->zb.cpp * track->maxy;
+		size = (unsigned long)track->zb.pitch * track->zb.cpp *
+		       track->maxy * track->num_samples;
 		size += track->zb.offset;
 		if (size > radeon_bo_size(track->zb.robj)) {
 			dev_warn_once(rdev->dev, "[drm] Buffer too small for z buffer "
@@ -2753,6 +2756,7 @@ void r100_cs_track_clear(struct radeon_device *rdev, struct r100_cs_track *track
 	track->zb_dirty = true;
 	track->tex_dirty = true;
 	track->aa_dirty = true;
+	track->num_samples = 1;
 
 	if (rdev->family < CHIP_R300) {
 		track->num_cb = 1;
