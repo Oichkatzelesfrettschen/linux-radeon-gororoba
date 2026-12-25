@@ -2774,6 +2774,7 @@ void r100_cs_track_clear(struct radeon_device *rdev, struct r100_cs_track *track
 		track->separate_cube = false;
 		track->aaresolve = false;
 		track->aa.robj = NULL;
+		track->aa.pitch = 16384;
 		/* The registers behind these three keep the values of the
 		 * previous submission, so a stream that leaves one unwritten
 		 * can still reach a color buffer.
@@ -2785,14 +2786,17 @@ void r100_cs_track_clear(struct radeon_device *rdev, struct r100_cs_track *track
 
 	for (i = 0; i < track->num_cb; i++) {
 		track->cb[i].robj = NULL;
-		track->cb[i].pitch = 8192;
+		/* The pitch registers keep the value of the previous
+		 * submission, which can be up to 16382.
+		 */
+		track->cb[i].pitch = 16384;
 		track->cb[i].cpp = 16;
 		track->cb[i].offset = 0;
 	}
 	track->z_enabled = true;
 	track->z_write_enabled = false;
 	track->zb.robj = NULL;
-	track->zb.pitch = 8192;
+	track->zb.pitch = 16384;
 	track->zb.cpp = 4;
 	track->zb.offset = 0;
 	track->vtx_size = 0x7F;
