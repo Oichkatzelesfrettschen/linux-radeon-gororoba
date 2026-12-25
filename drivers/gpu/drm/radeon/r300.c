@@ -225,6 +225,9 @@ void r300_fence_ring_emit(struct radeon_device *rdev,
 
 	/* Who ever call radeon_fence_emit should call ring_lock and ask
 	 * for enough space (today caller are ib schedule and buffer move) */
+	/* A stream can deselect raster pipes, and those miss every write below */
+	radeon_ring_write(ring, PACKET0(R500_SU_REG_DEST, 0));
+	radeon_ring_write(ring, 0xF);
 	/* Write SC register so SC & US assert idle */
 	radeon_ring_write(ring, PACKET0(R300_RE_SCISSORS_TL, 0));
 	radeon_ring_write(ring, 0);
