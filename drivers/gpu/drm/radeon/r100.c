@@ -2206,12 +2206,11 @@ static void r100_cs_track_texture_print(struct r100_cs_track_texture *t)
 	DRM_DEBUG("compress format            %d\n", t->compress_format);
 }
 
-static int r100_track_compress_size(int compress_format, int w, int h)
+static u64 r100_track_compress_size(int compress_format, unsigned w, unsigned h)
 {
-	int block_width, block_height, block_bytes;
-	int wblocks, hblocks;
-	int min_wblocks;
-	int sz;
+	unsigned block_width, block_height, block_bytes;
+	unsigned wblocks, hblocks;
+	unsigned min_wblocks;
 
 	block_width = 4;
 	block_height = 4;
@@ -2232,8 +2231,7 @@ static int r100_track_compress_size(int compress_format, int w, int h)
 	wblocks = (w + block_width - 1) / block_width;
 	if (wblocks < min_wblocks)
 		wblocks = min_wblocks;
-	sz = wblocks * hblocks * block_bytes;
-	return sz;
+	return (u64)wblocks * hblocks * block_bytes;
 }
 
 static int r100_cs_track_cube(struct radeon_device *rdev,
@@ -2241,7 +2239,7 @@ static int r100_cs_track_cube(struct radeon_device *rdev,
 {
 	unsigned face, w, h;
 	struct radeon_bo *cube_robj;
-	unsigned long size;
+	u64 size;
 	unsigned compress_format = track->textures[idx].compress_format;
 
 	for (face = 0; face < 5; face++) {
@@ -2252,14 +2250,14 @@ static int r100_cs_track_cube(struct radeon_device *rdev,
 		if (compress_format) {
 			size = r100_track_compress_size(compress_format, w, h);
 		} else
-			size = w * h;
+			size = (u64)w * h;
 		size *= track->textures[idx].cpp;
 
 		size += track->textures[idx].cube_info[face].offset;
 
 		if (size > radeon_bo_size(cube_robj)) {
 			dev_warn_once(rdev->dev,
-				      "Cube texture offset greater than object size %lu %lu\n",
+				      "Cube texture offset greater than object size %llu %lu\n",
 				      size, radeon_bo_size(cube_robj));
 			r100_cs_track_texture_print(&track->textures[idx]);
 			return -1;
@@ -2272,7 +2270,7 @@ static int r100_cs_track_texture_check(struct radeon_device *rdev,
 				       struct r100_cs_track *track)
 {
 	struct radeon_bo *robj;
-	unsigned long size;
+	u64 size;
 	unsigned u, i, w, h, d;
 	int ret;
 
@@ -2319,7 +2317,8 @@ static int r100_cs_track_texture_check(struct radeon_device *rdev,
 				size += r100_track_compress_size(track->textures[u].compress_format, w, h) * d;
 				/* compressed textures are block based */
 			} else
-				size += w * h * d;
+				/* 2048 x 2048 x 1024 texels pass 32 bits. */
+				size += (u64)w * h * d;
 		}
 		size *= track->textures[u].cpp;
 
@@ -2341,7 +2340,7 @@ static int r100_cs_track_texture_check(struct radeon_device *rdev,
 			return -EINVAL;
 		}
 		if (size > radeon_bo_size(robj)) {
-			dev_warn_once(rdev->dev, "Texture of unit %u needs %lu bytes but is "
+			dev_warn_once(rdev->dev, "Texture of unit %u needs %llu bytes but is "
 				      "%lu\n", u, size, radeon_bo_size(robj));
 			r100_cs_track_texture_print(&track->textures[u]);
 			return -EINVAL;
