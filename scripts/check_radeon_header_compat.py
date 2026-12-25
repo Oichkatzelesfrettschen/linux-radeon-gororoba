@@ -136,6 +136,37 @@ CAPABILITIES = (
             "#endif\n",
         ),
     ),
+    Capability(
+        flag="RADEON_DRM_CLIENT_FREE_PRESENT",
+        declaring={
+            "drm/drm_client.h": (
+                "struct drm_client_funcs {\n"
+                "\tvoid (*free)(struct drm_client_dev *client);\n"
+                "};\n"
+            ),
+        },
+        lacking={
+            "drm/drm_client.h": (
+                "struct drm_client_funcs {\n"
+                "\tvoid (*unregister)(struct drm_client_dev *client);\n"
+                "};\n"
+                "void drm_client_modeset_free(struct drm_client_dev *client);\n"
+            ),
+        },
+        source="radeon_fbdev.c",
+        branches=(
+            "#ifndef RADEON_DRM_CLIENT_FREE_PRESENT\n"
+            '#error "Radeon framebuffer client ownership was not resolved by Kbuild"\n'
+            "#elif RADEON_DRM_CLIENT_FREE_PRESENT\n"
+            "\t/* The client core unprepares and frees fb_helper. */\n"
+            "\tdrm_client_release(&fb_helper->client);\n"
+            "#else\n"
+            "\tdrm_client_release(&fb_helper->client);\n"
+            "\tdrm_fb_helper_unprepare(fb_helper);\n"
+            "\tkfree(fb_helper);\n"
+            "#endif\n",
+        ),
+    ),
 )
 
 

@@ -301,19 +301,18 @@ static bool radeon_msi_ok(struct radeon_device *rdev)
 	if (rdev->flags & RADEON_IS_AGP)
 		return false;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(7, 0, 0)
 	/*
 	 * Older chips have a HW limitation, they can only generate 40 bits
 	 * of address for "64-bit" MSIs which breaks on some platforms, notably
-	 * IBM POWER servers, so we limit them
+	 * IBM POWER servers, so we limit them.  From 7.0 on, the PCI core takes
+	 * the exact limit, which radeon_device_init() sets.
 	 */
 	if (rdev->family < CHIP_BONAIRE) {
 		dev_info(rdev->dev, "radeon: MSI limited to 32-bit\n");
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)
-		rdev->pdev->msi_addr_mask = DMA_BIT_MASK(32);
-#else
 		rdev->pdev->no_64bit_msi = 1;
-#endif
 	}
+#endif
 
 	/* force MSI on */
 	if (radeon_msi == 1)

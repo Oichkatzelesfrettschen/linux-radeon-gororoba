@@ -373,36 +373,6 @@ static int radeon_fbdev_fb_ioctl(struct fb_info *info, unsigned int cmd,
 	return ret;
 }
 
-#if defined(RADEON_FBDEV_DEBUG_OPS_PRESENT)
-static int radeon_fbdev_fb_debug_enter(struct fb_info *info)
-{
-	struct drm_fb_helper *fb_helper = info->par;
-	struct radeon_device *rdev = fb_helper->dev->dev_private;
-	int ret;
-
-	ret = radeon_fbdev_hardware_access_begin(info);
-	if (ret)
-		return ret;
-	ret = drm_fb_helper_debug_enter(info);
-	radeon_rs4xx_hardware_access_end(rdev);
-	return ret;
-}
-
-static int radeon_fbdev_fb_debug_leave(struct fb_info *info)
-{
-	struct drm_fb_helper *fb_helper = info->par;
-	struct radeon_device *rdev = fb_helper->dev->dev_private;
-	int ret;
-
-	ret = radeon_fbdev_hardware_access_begin(info);
-	if (ret)
-		return ret;
-	ret = drm_fb_helper_debug_leave(info);
-	radeon_rs4xx_hardware_access_end(rdev);
-	return ret;
-}
-#endif
-
 static int radeon_fbdev_fb_mmap(struct fb_info *info,
 				struct vm_area_struct *vma)
 {
@@ -427,9 +397,16 @@ static void radeon_fbdev_fb_destroy(struct fb_info *info)
 	kfree(fb);
 	radeon_fbdev_destroy_pinned_object(gobj);
 
+#ifndef RADEON_DRM_CLIENT_FREE_PRESENT
+#error "Radeon framebuffer client ownership was not resolved by Kbuild"
+#elif RADEON_DRM_CLIENT_FREE_PRESENT
+	/* The client core unprepares and frees fb_helper. */
+	drm_client_release(&fb_helper->client);
+#else
 	drm_client_release(&fb_helper->client);
 	drm_fb_helper_unprepare(fb_helper);
 	kfree(fb_helper);
+#endif
 }
 
 static const struct fb_ops radeon_fbdev_fb_ops = {
@@ -447,10 +424,6 @@ static const struct fb_ops radeon_fbdev_fb_ops = {
 	.fb_blank = radeon_fbdev_fb_blank,
 	.fb_pan_display = radeon_fbdev_fb_pan_display,
 	.fb_ioctl = radeon_fbdev_fb_ioctl,
-#if defined(RADEON_FBDEV_DEBUG_OPS_PRESENT)
-	.fb_debug_enter = radeon_fbdev_fb_debug_enter,
-	.fb_debug_leave = radeon_fbdev_fb_debug_leave,
-#endif
 	.fb_mmap = radeon_fbdev_fb_mmap,
 	.fb_destroy = radeon_fbdev_fb_destroy,
 };
