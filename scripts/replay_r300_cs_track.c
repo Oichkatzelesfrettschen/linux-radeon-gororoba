@@ -354,8 +354,9 @@ static int next_reloc(struct parser *p, unsigned int *bo_out)
 /* r100_cs_track_clear for an r300-class chip.  The kernel starts every parse
  * from these values, not from zero, and each one is a bound a stream that
  * never writes the owning register still has to satisfy: four color buffers
- * at 8192 x 16 bytes over 4096 rows, depth enabled, eleven vertex arrays at
- * 0x7F elements, and a 0x00FFFFFF maximum index.  A model starting at zero
+ * at 8192 x 16 bytes over 4096 rows with every channel written, blend read and
+ * color clear on, depth enabled, eleven vertex arrays at 0x7F elements, and a
+ * 0x00FFFFFF maximum index.  A model starting at zero
  * accepts every one of those streams.
  */
 static void track_clear(struct track *t)
@@ -371,6 +372,9 @@ static void track_clear(struct track *t)
 	t->maxy = 4096;
 	t->aaresolve = 0;
 	t->num_samples = 1;
+	t->color_channel_mask = 0xFFFFFFFF;
+	t->blend_read_enable = 1;
+	t->zb_cb_clear = 1;
 	for (i = 0; i < R300_MAX_CB; i++) {
 		t->cb[i].bound = 0;
 		t->cb[i].pitch = 8192;

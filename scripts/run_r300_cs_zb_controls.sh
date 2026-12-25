@@ -27,7 +27,7 @@ mkdir -p "${work}"
 bundle="${work}/bundle.txt"
 cat > "${bundle}" <<'BUNDLE'
 family rs480
-bo 0 role=color size=16384 read_domains=0x0 write_domain=0x2
+bo 0 role=color size=65536 read_domains=0x0 write_domain=0x2
 bo 1 role=depth size=262144 read_domains=0x0 write_domain=0x2
 bo 2 role=zpass size=64 read_domains=0x0 write_domain=0x2
 BUNDLE
