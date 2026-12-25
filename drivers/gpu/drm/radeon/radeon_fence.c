@@ -1460,8 +1460,14 @@ static signed long radeon_fence_default_wait(struct dma_fence *f, bool intr,
 out:
 	__set_current_state(TASK_RUNNING);
 	dma_fence_remove_callback(f, &cb.base);
+	/*
+	 * All waiters of a fence share fence_wake, and the DMA fence core
+	 * enables signaling only once. The entry leaves the queue with the
+	 * signal; an interrupted or expired wait keeps it for the others.
+	 */
 	spin_lock_irqsave(&rdev->fence_queue.lock, flags);
-	release_ref = radeon_fence_remove_irq_wait_locked(fence);
+	release_ref = radeon_test_signaled(fence) &&
+		      radeon_fence_remove_irq_wait_locked(fence);
 	spin_unlock_irqrestore(&rdev->fence_queue.lock, flags);
 	if (release_ref)
 		dma_fence_put(f);
