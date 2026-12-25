@@ -580,6 +580,7 @@ struct verdict {
 	int accepted;
 	unsigned int relocs;
 	int tool_error;
+	int past_bitmap;	/* refused by the bitmap range test */
 };
 
 static const char *g_replay;
@@ -638,6 +639,8 @@ static int run_replay(const struct stream *s, struct verdict *v)
 	while (fgets(line, sizeof(line), f))
 		if (strstr(line, "reloc -> entry"))
 			v->relocs++;
+		else if (strstr(line, "past the safe bitmap"))
+			v->past_bitmap = 1;
 	fclose(f);
 	if (waitpid(pid, &status, 0) < 0)
 		return -1;
@@ -779,6 +782,14 @@ struct initial_field {
 static const struct initial_field r300_arm_fields[] = {
 	{ "num_cb", "num_cb" },
 	{ "maxy", "maxy" },
+	{ "color_channel_mask", "color channel mask" },
+	{ "blend_read_enable", "blend read" },
+	{ "zb_cb_clear", "color clear" },
+};
+
+/* Written ahead of the family test, so one value serves every chip. */
+static const struct initial_field head_fields[] = {
+	{ "num_samples", "sample count" },
 };
 
 static const struct initial_field tail_fields[] = {
@@ -871,6 +882,20 @@ static void check_initial_state(const char *tree)
 			"region-split calibration: whole function reads maxy "
 			"%lu, the R300 arm reads %lu", kv, rv);
 
+	for (i = 0; i < sizeof(head_fields) / sizeof(head_fields[0]); i++) {
+		const char *f = head_fields[i].field;
+
+		if (read_field(r100, kstart, kelse_start, "track", f, &kv) ||
+		    read_field(replay, rstart, rend, "t", f, &rv)) {
+			control(0, AUTH_KERNEL_SOURCE_DERIVED,
+				"initial %s readable from both sources",
+				head_fields[i].human);
+			continue;
+		}
+		control(kv == rv, AUTH_KERNEL_SOURCE_DERIVED,
+			"initial %s: kernel %lu, replay %lu",
+			head_fields[i].human, kv, rv);
+	}
 	for (i = 0; i < sizeof(r300_arm_fields) / sizeof(r300_arm_fields[0]);
 	     i++) {
 		const char *f = r300_arm_fields[i].field;
@@ -965,11 +990,8 @@ static const struct value_override *override_find(unsigned int reg)
 static enum admission classify(unsigned int reg, const struct kcase **k)
 {
 	*k = NULL;
-	/* r100_cs_parse_packet0 refuses a register whose word index runs past
-	 * the bitmap, and the one word where its > comparison admits an index
-	 * equal to the entry count reads past the array in both the kernel and
-	 * the model, so this tool treats the whole tail as refused and never
-	 * walks into that window.
+	/* r100_cs_parse_packet0 refuses a register whose word index equals or
+	 * passes the entry count of the bitmap.
 	 */
 	if ((reg >> 7) >= safe_bm_entries)
 		return ADM_RANGE_REJECT;
@@ -1084,7 +1106,11 @@ static void row(unsigned int reg, const char *name)
 			reg, name);
 		return;
 	}
-	ok = (v.accepted == want_accept);
+	/* A register past the bitmap also ends in a refusal when its bit is read
+	 * from whatever follows the array, so the reason counts as well.
+	 */
+	ok = (v.accepted == want_accept) &&
+	     (v.past_bitmap == (adm == ADM_RANGE_REJECT));
 	if (want_accept)
 		ok = ok && (v.relocs == want_relocs);
 
@@ -1134,7 +1160,8 @@ static void row(unsigned int reg, const char *name)
  * check armed, a color buffer smaller than pitch * cpp * maxy is refused;
  * with the term clear, the check is skipped and the same stream passes.
  * Depth is disabled and the draw is an immediate one so the color term is
- * the only thing the check turns on.
+ * the only thing the check turns on.  A parse starts with every color access
+ * on, so the stream turns the three of them off first.
  */
 static void build_zb_cb_clear_stream(struct stream *s, unsigned int reg)
 {
@@ -1142,6 +1169,9 @@ static void build_zb_cb_clear_stream(struct stream *s, unsigned int reg)
 	stream_pkt0(s, 0x4F00, 0);		/* ZB_CNTL: depth off */
 	stream_pkt0(s, 0x4E00, 0);		/* RB3D_CCTL: one color buffer */
 	stream_pkt0(s, 0x20B4, 1);		/* VAP_VTX_SIZE */
+	stream_pkt0(s, 0x4E0C, 0);		/* RB3D_COLOR_CHANNEL_MASK */
+	stream_pkt0(s, 0x4E04, 0);		/* RB3D_BLENDCNTL */
+	stream_pkt0(s, 0x4F1C, 0);		/* ZB_BW_CNTL */
 	stream_pkt0(s, reg, 1u << 5);		/* the fixture register */
 	stream_pkt0(s, 0x4E38, 0x00C00000 | 4);	/* COLORPITCH0: format 6 */
 	stream_pkt0(s, 0x4E28, 0);		/* COLOROFFSET0 */
@@ -1839,6 +1869,10 @@ int main(int argc, char **argv)
 	}
 	/* The two classes the named cases do not exercise. */
 	row(0x2100, "flagged-and-unnamed");
+	/* The first register past the bitmap.  An index equal to the entry
+	 * count is the one a > comparison would let through.
+	 */
+	row(safe_bm_entries << 7, "first word past the safe bitmap");
 	row(0x1434, "SRC_Y_X (safe list)");
 
 	printf("\nnegative fixtures (wrong register number vs correct):\n");

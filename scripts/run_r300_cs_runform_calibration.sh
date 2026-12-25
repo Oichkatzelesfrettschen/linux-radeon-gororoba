@@ -122,6 +122,12 @@ mutate one_reg_wr_ignored \
     'pkt->one_reg_wr = 0;'
 check_mutant one_reg_wr_ignored "ONE_REG_WR bit ignored by the decoder"
 
+mutate bitmap_end_inclusive \
+    '>> 7) >= n)' \
+    '>> 7) > n)'
+check_mutant bitmap_end_inclusive \
+    "the word one past the safe bitmap is consulted"
+
 if [ "${status}" -ne 0 ]; then
     echo "run_r300_cs_runform_calibration: calibration did not hold" >&2
     exit 1
