@@ -1113,7 +1113,7 @@ def check_failed_reset_fence_publication(root: Path) -> None:
             "r = radeon_device_trylock_hardware(rdev)",
             "if (r)",
             "(r == -EBUSY || (rs4xx_device && r == -EHOSTDOWN)) &&",
-            "READ_ONCE(fence_drv->delayed_irq)",
+            "radeon_fence_check_wanted(rdev, ring)",
             "radeon_fence_schedule_check(rdev, ring)",
             "rs4xx_device && (r == -EIO || r == -ESHUTDOWN)",
             "WRITE_ONCE(fence_drv->delayed_irq, false)",
@@ -1122,7 +1122,7 @@ def check_failed_reset_fence_publication(root: Path) -> None:
             "r = radeon_rs4xx_hardware_access_begin(rdev)",
             "if (r)",
             "(r == -EBUSY || (rs4xx_device && r == -EHOSTDOWN)) &&",
-            "READ_ONCE(fence_drv->delayed_irq)",
+            "radeon_fence_check_wanted(rdev, ring)",
             "radeon_fence_schedule_check(rdev, ring)",
             "rs4xx_device && (r == -EIO || r == -ESHUTDOWN)",
             "WRITE_ONCE(fence_drv->delayed_irq, false)",
@@ -1134,6 +1134,15 @@ def check_failed_reset_fence_publication(root: Path) -> None:
             "rdev->needs_reset = true",
         ),
     )
+
+    wanted = " ".join(
+        function(root, "radeon_fence.c", "radeon_fence_check_wanted").split()
+    )
+    if (
+        "return READ_ONCE(driver->delayed_irq) || "
+        "atomic64_read(&driver->last_seq) < driver->sync_seq[ring];"
+    ) not in wanted:
+        raise ContractError("lockup check demand differs")
 
     irq_allowed = function(
         root, "radeon_irq_kms.c", "radeon_irq_hardware_update_allowed"
@@ -2291,13 +2300,21 @@ SOURCE_MUTATIONS = {
             "\tr = radeon_device_trylock_hardware(rdev);\n"
             "\tif (r) {\n"
             "\t\tif ((r == -EBUSY || (rs4xx_device && r == -EHOSTDOWN)) &&\n"
-            "\t\t    READ_ONCE(fence_drv->delayed_irq))"
+            "\t\t    radeon_fence_check_wanted(rdev, ring))"
         ),
         (
             "\tr = radeon_device_trylock_hardware(rdev);\n"
             "\tif (r) {\n"
             "\t\tif (r == -EBUSY || (rs4xx_device && r == -EHOSTDOWN))"
         ),
+    ),
+    "lockup check demand ignores an outstanding fence": (
+        "drivers/gpu/drm/radeon/radeon_fence.c",
+        (
+            "\treturn READ_ONCE(driver->delayed_irq) ||\n"
+            "\t       atomic64_read(&driver->last_seq) < driver->sync_seq[ring];"
+        ),
+        "\treturn READ_ONCE(driver->delayed_irq);",
     ),
     "fence wait helper releases caller ring lock": (
         "drivers/gpu/drm/radeon/radeon_fence.c",
