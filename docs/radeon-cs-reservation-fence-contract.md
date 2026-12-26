@@ -113,6 +113,9 @@ error before the tree result has authority.
   All waiters of a fence share one queue entry. `radeon_fence_default_wait`
   removes the entry only for a signaled fence, so an interrupted or expired
   wait keeps the wake-up of the other waiters.
+  A lockup check that meets busy hardware queues itself again while the ring
+  owes a fence or an interrupt is delayed, so a hung ring still reaches
+  `needs_reset`.
   Retained page-flip completion releases logical page-flip IRQ references.
   `radeon_irq_hardware_update_allowed` requires an installed IRQ path with
   neither reset nor parking active before either release path calls

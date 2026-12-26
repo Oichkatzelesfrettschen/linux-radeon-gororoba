@@ -365,6 +365,18 @@ static bool radeon_fence_activity(struct radeon_device *rdev, int ring)
 	return wake;
 }
 
+/* A refused check runs again while an interrupt waits for the hardware or the
+ * ring still owes a fence. Without the second case a refusal ends the checks,
+ * and a waiter on a hung ring never sees needs_reset.
+ */
+static bool radeon_fence_check_wanted(struct radeon_device *rdev, int ring)
+{
+	struct radeon_fence_driver *driver = &rdev->fence_drv[ring];
+
+	return READ_ONCE(driver->delayed_irq) ||
+	       atomic64_read(&driver->last_seq) < driver->sync_seq[ring];
+}
+
 /**
  * radeon_fence_check_lockup - check for hardware lockup
  *
@@ -396,7 +408,7 @@ static void radeon_fence_check_lockup(struct work_struct *work)
 	r = radeon_device_trylock_hardware(rdev);
 	if (r) {
 		if ((r == -EBUSY || (rs4xx_device && r == -EHOSTDOWN)) &&
-		    READ_ONCE(fence_drv->delayed_irq))
+		    radeon_fence_check_wanted(rdev, ring))
 			radeon_fence_schedule_check(rdev, ring);
 		else if (rs4xx_device && (r == -EIO || r == -ESHUTDOWN)) {
 			WRITE_ONCE(fence_drv->delayed_irq, false);
@@ -408,7 +420,7 @@ static void radeon_fence_check_lockup(struct work_struct *work)
 	r = radeon_rs4xx_hardware_access_begin(rdev);
 	if (r) {
 		if ((r == -EBUSY || (rs4xx_device && r == -EHOSTDOWN)) &&
-		    READ_ONCE(fence_drv->delayed_irq))
+		    radeon_fence_check_wanted(rdev, ring))
 			radeon_fence_schedule_check(rdev, ring);
 		else if (rs4xx_device && (r == -EIO || r == -ESHUTDOWN)) {
 			WRITE_ONCE(fence_drv->delayed_irq, false);
